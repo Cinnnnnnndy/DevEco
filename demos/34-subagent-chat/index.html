@@ -1,0 +1,2213 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>34 · 子 Agent 并行协作与 AI 结构化输出 · DevEco Code</title>
+<meta name="description" content="严格基于 DevEco 设计系统（#agent-orchestration）与 Codex/Claude 竞品简洁中性范式搭建的子 Agent 全状态场景 Demo，含 5 场景、6 状态、三层显示分工与完整交互说明。">
+<link rel="stylesheet" href="../../deveco-intui-kit/src/tokens.css">
+<link rel="stylesheet" href="../../site/launcher.css">
+<link rel="stylesheet" href="../../design-system/tokens/index.css">
+<style>
+:root { color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
+[data-system="pc-mac"][data-theme="dark"] { --ij-dark-red-7: #db5c5c; }
+[data-system] .de-unit-alert[data-tone="error"],
+[data-system] .de-unit-approval,
+[data-system] .de-tool-error { border: 0; }
+[data-system] a, [data-system] a:hover { text-decoration: none; }
+
+/* ---------- 外层展示页壳（严格限定 .sa-* 作用域，绝不穿透 [data-system]） ---------- */
+.sa-mast-sub {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ui-fg-info);
+  margin-left: 10px;
+  letter-spacing: 0;
+}
+.sa-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px 0 10px;
+}
+.sa-controls__group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sa-hint-bar {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  line-height: 19px;
+  color: var(--ui-fg-info);
+}
+.sa-hint-bar b { color: var(--ui-fg); font-weight: 600; }
+.sa-stage {
+  border-radius: 14px;
+  padding: 14px;
+  background: var(--surface-canvas);
+  overflow-x: auto;
+}
+
+/* ---------- IDE 窗口内部（100% 复用设计系统 Token 与 .de-* 组件，简洁中性） ---------- */
+.sa-win {
+  min-width: 1280px;
+  height: 820px;
+}
+.sa-win .de-window__body {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* 左侧 Session 侧栏 */
+.sa-sidebar {
+  width: 264px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+}
+.sa-sidebar__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.sa-new-conv {
+  width: 100%;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.sa-new-conv .de-kbd {
+  padding: 1px 5px;
+  white-space: nowrap;
+}
+.sa-sidebar .de-nav__item {
+  gap: 8px;
+  justify-content: flex-start;
+}
+.sa-sidebar .de-nav__item > i.sa-nav-icon,
+.sa-sidebar .de-nav__item > i.sa-nav-meta,
+.sa-sidebar .de-nav__item > .de-subagent-avatar {
+  flex: none;
+  font-style: normal;
+  overflow: visible;
+}
+.sa-nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  line-height: 1;
+}
+.sa-nav-meta {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+/* 主工作区 */
+.sa-workspace {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-editor);
+}
+.sa-workspace__split {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
+  overflow: hidden;
+}
+.sa-chat-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: var(--surface-editor);
+}
+.sa-chat-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-editor);
+  font-size: 12px;
+  color: var(--text-secondary);
+  flex: none;
+}
+.sa-chat-topbar__left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.sa-chat-topbar__title {
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sa-chat-topbar .de-ai-status {
+  white-space: nowrap;
+  flex: none;
+}
+
+/* 对话流滚动区 */
+.sa-feed-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 24px 22px;
+  scroll-behavior: smooth;
+}
+.sa-feed {
+  max-width: 680px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* L2：对话流内的子任务组（对齐 #agent-orchestration 02 与 Codex/Claude 极简中性一行式） */
+.sa-orch {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.sa-orch > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 26px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+.sa-orch > summary::-webkit-details-marker { display: none; }
+.sa-orch > summary:hover { background: var(--surface-hover); color: var(--text-primary); }
+.sa-orch[open] > summary .de-unit-thinking__arrow { transform: rotate(0deg); }
+.sa-orch__left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+.sa-orch__left strong {
+  color: var(--text-primary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sa-orch__stats {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sa-orch__body {
+  margin: 4px 0 0 8px;
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* 简洁中性子任务行（保留渐变 logo，无描边，仅靠柔和填充区分态） */
+.sa-row {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 9px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 8px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.sa-row:hover {
+  background: var(--surface-window);
+}
+.sa-row[data-selected="true"] {
+  background: var(--surface-selected);
+}
+.sa-row[data-state="waiting"] {
+  background: var(--de-ai-wait-tint);
+}
+.sa-row[data-state="error"] {
+  background: var(--surface-danger-subtle);
+}
+.sa-row__left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.sa-row__name {
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  flex: none;
+}
+.sa-row__action {
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1;
+}
+.sa-row__right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sa-row__status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  min-width: 68px;
+}
+.sa-row__time {
+  min-width: 38px;
+  text-align: right;
+  font-family: var(--font-mono);
+}
+.sa-row__chev {
+  opacity: 0.28;
+  transition: opacity 0.15s ease;
+}
+.sa-row:hover .sa-row__chev,
+.sa-row[data-selected="true"] .sa-row__chev {
+  opacity: 0.9;
+}
+.sa-row__status[data-tone="running"] { color: var(--text-primary); }
+.sa-row__status[data-tone="waiting"] { color: var(--de-ai-wait-ink); font-weight: 500; }
+.sa-row__status[data-tone="error"]   { color: var(--color-error); }
+.sa-row__status[data-tone="done"]    { color: var(--text-tertiary); }
+.sa-row__status[data-tone="stopped"] { color: var(--text-tertiary); }
+
+.sa-pulse {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-info);
+  animation: sa-pulse-anim 1.4s ease-in-out infinite;
+  flex: none;
+}
+.sa-pulse--muted { background: var(--text-tertiary); }
+@keyframes sa-pulse-anim {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.8); }
+}
+
+/* 堆叠渐变头像 */
+.sa-avatar-stack {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.sa-avatar-stack .de-subagent-avatar {
+  border: 1.5px solid var(--surface-editor);
+  margin-left: -5px;
+}
+.sa-avatar-stack .de-subagent-avatar:first-child { margin-left: 0; }
+
+/* AI 结构化正文（严格 .de-unit-prose 无卡片裸排 + 极轻视觉量感） */
+.sa-lead {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-primary);
+}
+.sa-win .de-unit-prose h5 {
+  margin: 16px 0 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.sa-win .de-unit-prose .de-file-link {
+  display: inline;
+  height: auto;
+  padding: 0 2px;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-link, var(--color-info));
+  font-size: 12px;
+  line-height: 1.4;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--color-info) 38%, transparent);
+  text-underline-offset: 3px;
+}
+.sa-win .de-unit-prose .de-file-link:hover {
+  background: color-mix(in srgb, var(--color-info) 12%, transparent);
+  text-decoration-color: var(--color-info);
+}
+.sa-win .de-unit-prose code {
+  font-size: 12px;
+  padding: 1px 4px;
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+}
+.sa-win .de-prose-callout {
+  margin: 12px 0;
+  padding: 8px 12px;
+  border: 0;
+  background: color-mix(in srgb, var(--color-warning) 8%, var(--surface-window));
+  border-radius: 8px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.sa-win .de-next-action {
+  border: 0;
+  background: var(--surface-window);
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+.sa-win .de-next-action:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+.sa-diff-del {
+  color: var(--text-tertiary);
+  text-decoration: line-through;
+}
+.sa-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 4px 0 8px;
+}
+.sa-table-wrap .de-prose-table { margin: 0; }
+.sa-table-wrap .de-prose-table th {
+  font-weight: 500;
+  font-size: 11.5px;
+  padding: 5px 8px 6px 0;
+}
+.sa-table-wrap .de-prose-table td {
+  padding: 6px 8px 6px 0;
+}
+.sa-table-wrap .de-prose-table tr:last-child td { border-bottom: 0; }
+.sa-role-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.sa-checklist {
+  list-style: none;
+  margin: 4px 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sa-checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text-primary);
+}
+.sa-checklist__idx {
+  width: 16px;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.sa-checklist__body { flex: 1; min-width: 0; }
+
+/* 受限代码块（默认 5 行 / 展开上限 10 行，无描边柔和填充） */
+.sa-code-card {
+  margin: 10px 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface-window);
+  overflow: hidden;
+}
+.sa-code-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px 4px;
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+}
+.sa-code-card__body {
+  padding: 4px 0 6px;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 20px;
+  max-height: 124px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.sa-code-card[data-expanded="true"] .sa-code-card__body {
+  max-height: 236px;
+  overflow: auto;
+}
+.sa-code-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px 6px;
+  background: color-mix(in srgb, var(--surface-hover) 45%, transparent);
+}
+.sa-code-toggle {
+  border: 0;
+  background: transparent;
+  color: var(--text-tertiary);
+  font: 400 11.5px/1.4 var(--font-ui);
+  cursor: pointer;
+}
+.sa-code-toggle:hover { color: var(--text-primary); }
+
+/* 产物附件轻量行（保留渐变 logo，无描边柔和填充） */
+.sa-artifacts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+.sa-artifact {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px 0 6px;
+  border-radius: 7px;
+  border: 0;
+  background: var(--surface-window);
+  cursor: pointer;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+}
+.sa-artifact:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+.sa-artifact__title {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-primary);
+}
+.sa-artifact__sub {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* L1：输入框上方常驻计数入口（去描边，纯填充层次） */
+.sa-l1-bar {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 0;
+  background: var(--surface-window);
+  font-size: 12px;
+}
+.sa-l1-bar[data-tone="quiet"] {
+  background: transparent;
+  padding: 2px 4px;
+}
+.sa-l1-bar[data-tone="waiting"] {
+  background: var(--de-ai-wait-tint);
+}
+.sa-l1-bar[data-tone="error"] {
+  background: var(--surface-danger-subtle);
+}
+.sa-l1-bar__left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.sa-l1-bar__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+/* 去底部按钮 */
+.sa-scroll-btn-wrap {
+  position: absolute;
+  right: 20px;
+  bottom: 168px;
+  z-index: 5;
+}
+.sa-scroll-btn-wrap[hidden] { display: none; }
+
+/* 底部输入区 */
+.sa-composer-wrap {
+  flex: none;
+  padding: 6px 24px 10px;
+  background: var(--surface-editor);
+}
+.sa-composer-inner {
+  max-width: 680px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sa-token-ring {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: conic-gradient(var(--text-tertiary) var(--pct, 42%), var(--line) 0);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex: none;
+}
+.sa-token-ring::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--surface-editor);
+}
+
+/* L3：右侧子任务面板（支持「三分组列表」与「单子任务详情 + 直接对话」） */
+.sa-drawer {
+  width: 364px;
+  flex: none;
+  border-left: 1px solid var(--line);
+  background: var(--surface-window);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.sa-drawer[hidden] { display: none; }
+.sa-drawer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.sa-drawer__title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.sa-drawer__name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sa-drawer__sub {
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+.sa-drawer__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+.sa-drawer__group-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  margin: 0 0 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sa-drawer__item {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 0;
+  background: var(--surface-editor);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+}
+.sa-drawer__item:hover {
+  background: var(--surface-hover);
+}
+.sa-win .de-composer {
+  border: 0;
+  background: var(--surface-window);
+}
+.sa-win .de-composer__bar {
+  border-top-color: color-mix(in srgb, var(--line) 55%, transparent);
+}
+.sa-drawer__item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.sa-drawer__item-action {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sa-drawer__item-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+.sa-drawer__direct {
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-window);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: none;
+}
+.sa-drawer__direct-hint {
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+.sa-drawer__direct-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------- 下方交互说明文档区（严格复用 launcher.css 岛屿卡片风格） ---------- */
+.sa-spec {
+  margin-top: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.sa-spec__card {
+  background: var(--ui-editor-bg);
+  border-radius: 16px;
+  padding: 18px 20px;
+}
+.sa-spec__card h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ui-fg);
+}
+.sa-spec__lede {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  color: var(--ui-fg-info);
+  line-height: 1.6;
+}
+.sa-spec__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.sa-spec__table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+.sa-spec__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ui-fg);
+}
+.sa-spec__table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--ui-fg-info);
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.sa-spec__table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.sa-spec__table td:first-child,
+.sa-spec__table .sa-nowrap {
+  white-space: nowrap;
+}
+.sa-spec__table tr:last-child td { border-bottom: 0; }
+.sa-spec__table code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-hover);
+}
+
+/* 结合图进行标识：交互式区域标注徽章 + 布局示意图 */
+.sa-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--color-info);
+  color: var(--text-on-primary);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  flex: none;
+  white-space: nowrap;
+}
+.sa-pin--btn {
+  border: 0;
+  cursor: pointer;
+}
+.sa-pin--btn:hover { opacity: 0.85; }
+.sa-pin--warn { background: var(--de-ai-wait); color: var(--text-on-primary); }
+.sa-pin--muted { background: var(--surface-hover); color: var(--text-primary); border: 1px solid var(--border-control); }
+
+.sa-zone { position: relative; }
+.sa-zone-tag {
+  position: absolute;
+  top: -9px;
+  right: 8px;
+  z-index: 6;
+  display: none;
+  pointer-events: none;
+}
+.sa-stage[data-annotate="true"] .sa-zone {
+  outline: 1.5px dashed color-mix(in srgb, var(--color-info) 75%, transparent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.sa-stage[data-annotate="true"] .sa-zone-tag {
+  display: inline-flex;
+}
+.sa-zone[data-flash="true"] {
+  outline: 2px solid var(--color-info);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* 布局位置示意小图（纯 CSS 网格，无手绘 SVG） */
+.sa-map {
+  display: grid;
+  grid-template-columns: 118px 1fr 140px;
+  grid-template-rows: auto auto;
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-editor);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+.sa-map__box {
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px dashed var(--border-control);
+  background: var(--surface-window);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+.sa-map__box:hover {
+  border-color: var(--color-info);
+  background: var(--surface-hover);
+}
+.sa-map__box strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-primary);
+  font-size: 12px;
+}
+.sa-map__sidebar { grid-row: 1 / span 2; }
+.sa-map__drawer { grid-row: 1 / span 2; }
+.sa-map__l1 { border-style: solid; border-color: color-mix(in srgb, var(--color-info) 50%, var(--line)); }
+
+/* 状态词实景样本胶囊 */
+.sa-state-sample {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--surface-window);
+  border: 1px solid var(--line);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.sa-spec__rules {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ui-fg);
+}
+.sa-spec__rules b { font-weight: 600; }
+
+/* 轻提示 Toast */
+.sa-toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 40;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border-control);
+  background: var(--surface-popover, var(--surface-window));
+  color: var(--text-primary);
+  box-shadow: var(--shadow-popover);
+  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.sa-toast[hidden] { display: none; }
+
+@media (max-width: 1100px) {
+  .sa-spec__grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sa-pulse { animation: none; }
+  * { transition: none !important; }
+}
+</style>
+</head>
+<body>
+<!-- 页内基础 defs：外层返回图标（Subagent 渐变与滤镜由 sprite.svg 自动内联） -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-home" viewBox="0 0 16 16"><path d="M9.5 3.5 5 8l4.5 4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+</defs></svg>
+
+<div class="page">
+  <header class="mast">
+    <h1>子 Agent 并行协作与 AI 结构化输出<span class="sa-mast-sub">34 · 设计系统 #agent-orchestration · 简洁中性三层范式</span></h1>
+    <span class="grow"></span>
+    <a class="tbtn" href="../../analysis/multi-agent-lifecycle/index.html"><span>竞品调研依据</span></a>
+    <a class="tbtn" href="../../index.html"><svg><use href="#i-home"/></svg><span>返回启动页</span></a>
+  </header>
+
+  <!-- 5 个完整子 Agent 场景切换 + 双系统/主题切换（顺序铁律：左 harmony / 右 pc-mac；深色 → 浅色 → 高对比） -->
+  <div class="sa-controls">
+    <div class="sa-controls__group">
+      <div class="de-segmented" role="tablist" aria-label="子 Agent 场景切换" data-system="pc-mac" data-theme="dark" id="state-tabs">
+        <button type="button" class="de-segmented__item" role="tab" aria-selected="false" data-scene="running">① 并行运行中</button>
+        <button type="button" class="de-segmented__item" role="tab" aria-selected="false" data-scene="waiting">② 等待你确认</button>
+        <button type="button" class="de-segmented__item" role="tab" aria-selected="false" data-scene="parent-stopped">③ 主停子未停</button>
+        <button type="button" class="de-segmented__item" role="tab" aria-selected="true" data-scene="completed">④ 全部完成 · 结构化</button>
+        <button type="button" class="de-segmented__item" role="tab" aria-selected="false" data-scene="failed">⑤ 失败与手动停止</button>
+      </div>
+    </div>
+
+    <div class="sa-controls__group">
+      <button type="button" class="de-button de-button--secondary de-button--s" id="btn-toggle-annotate" aria-pressed="false">显示区域标注 (L1/L2/L3)</button>
+      <div class="de-segmented" role="group" aria-label="设计系统切换" data-system="pc-mac" data-theme="dark" id="sys-tabs">
+        <button type="button" class="de-segmented__item" aria-selected="false" data-set-system="harmony">鸿蒙 2.0</button>
+        <button type="button" class="de-segmented__item" aria-selected="true" data-set-system="pc-mac">PC/Mac NewUI</button>
+      </div>
+      <div class="de-segmented" role="group" aria-label="主题切换" data-system="pc-mac" data-theme="dark" id="theme-tabs">
+        <button type="button" class="de-segmented__item" aria-selected="true" data-set-theme="dark">深色</button>
+        <button type="button" class="de-segmented__item" aria-selected="false" data-set-theme="light">浅色</button>
+        <button type="button" class="de-segmented__item" aria-selected="false" data-set-theme="light-contrast">高对比</button>
+      </div>
+    </div>
+  </div>
+
+  <p class="sa-hint-bar" id="scene-hint"></p>
+
+  <!-- IDE 舞台容器（严格走设计系统 Token 与 .de-* 组件） -->
+  <div class="sa-stage" id="ide-stage" data-system="pc-mac" data-theme="dark">
+    <section class="de-window sa-win" aria-label="DevEco Code AI Agent 工作台">
+      <!-- 1. 顶栏 -->
+      <header class="de-titlebar">
+        <span class="de-titlebar__mark">De</span>
+        <div class="de-titlebar__group">
+          <button type="button" class="de-titlebar__pill">DevEco</button>
+          <button type="button" class="de-titlebar__pill">
+            <svg class="de-svg-icon de-svg-icon--s" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#nu-vcs-branch"/></svg>
+            main
+          </button>
+        </div>
+        <span class="de-titlebar__spacer"></span>
+        <div class="de-titlebar__group">
+          <button type="button" class="de-titlebar__pill">DevEco Code · Workspace</button>
+          <button type="button" class="de-icon-button de-icon-button--s" aria-label="运行" style="color:var(--color-success)">
+            <svg class="de-svg-icon de-svg-icon--s" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-工具栏-ic-ide-play"/></svg>
+          </button>
+          <button type="button" class="de-icon-button de-icon-button--s" aria-label="调试" style="color:var(--color-success)">
+            <svg class="de-svg-icon de-svg-icon--s" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-工具栏-ic-ide-debug"/></svg>
+          </button>
+          <button type="button" class="de-icon-button de-icon-button--s" aria-label="搜索">
+            <svg class="de-svg-icon de-svg-icon--s" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#nu-general-search"/></svg>
+          </button>
+          <button type="button" class="de-icon-button de-icon-button--s" aria-label="设置">
+            <svg class="de-svg-icon de-svg-icon--s" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#nu-general-settings"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- 2. 主体区 -->
+      <div class="de-window__body">
+        <nav class="de-stripe" aria-label="侧边工具条">
+          <button type="button" class="de-icon-button de-icon-button--m" aria-label="DevEco Code" aria-pressed="true">
+            <svg class="de-svg-icon" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#nu-general-tool-windows-aiassistanttoolwindow"/></svg>
+          </button>
+          <button type="button" class="de-icon-button de-icon-button--m" aria-label="工程目录">
+            <svg class="de-svg-icon" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-工具栏-ic-ide-folder"/></svg>
+          </button>
+          <button type="button" class="de-icon-button de-icon-button--m" aria-label="Git">
+            <svg class="de-svg-icon" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-工具栏-ic-ide-git"/></svg>
+          </button>
+          <button type="button" class="de-icon-button de-icon-button--m" aria-label="书签">
+            <svg class="de-svg-icon" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-ic-ide-bookmark"/></svg>
+          </button>
+          <span style="flex:1"></span>
+          <button type="button" class="de-icon-button de-icon-button--m" aria-label="终端">
+            <svg class="de-svg-icon" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-工具栏-ic-ide-terminal"/></svg>
+          </button>
+        </nav>
+
+        <!-- 左侧 Session 侧栏（合成状态与主/子 Agent 实时同步） -->
+        <aside class="de-nav sa-sidebar sa-zone" id="zone-session" aria-label="会话列表">
+          <span class="sa-pin sa-zone-tag">S · 会话合成态</span>
+          <div class="sa-sidebar__head">
+            <span>DevEco Code</span>
+            <button type="button" class="de-icon-button de-icon-button--s" aria-label="更多">
+              <svg class="de-svg-icon de-svg-icon--s" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-ic-ide-more"/></svg>
+            </button>
+          </div>
+          <button type="button" class="de-button de-button--secondary de-button--s sa-new-conv" id="btn-new-conv">
+            <span style="display:inline-flex;align-items:center;gap:6px">
+              <svg class="de-svg-icon de-svg-icon--s" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-ic-ide-add"/></svg>
+              New Conversation
+            </span>
+            <kbd class="de-kbd">⌘N</kbd>
+          </button>
+
+          <div class="de-nav__label">Menu</div>
+          <button type="button" class="de-nav__item">
+            <i class="sa-nav-icon"><svg class="de-svg-icon de-svg-icon--s" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-ic-ide-ai填充"/></svg></i>
+            <span class="de-nav__text">Models</span>
+            <i class="sa-nav-meta">GLM 5.1</i>
+          </button>
+          <button type="button" class="de-nav__item">
+            <i class="sa-nav-icon"><svg class="de-svg-icon de-svg-icon--s" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-ic-ide-codebase"/></svg></i>
+            <span class="de-nav__text">MCP &amp; Skills</span>
+            <i class="sa-nav-meta">6</i>
+          </button>
+          <button type="button" class="de-nav__item">
+            <i class="sa-nav-icon"><span class="de-subagent-avatar de-subagent-avatar--s"><svg aria-hidden="true"><use href="../../design-system/icons/sprite.svg#sa-grad-1"/></svg></span></i>
+            <span class="de-nav__text">Subagent 角色</span>
+            <i class="sa-nav-meta">8</i>
+          </button>
+
+          <div class="de-nav__label">Favorite</div>
+          <button type="button" class="de-nav__item">
+            <i class="sa-nav-icon"><svg class="de-svg-icon de-svg-icon--s" style="color:var(--color-success)" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-ic-ide-ok"/></svg></i>
+            <span class="de-nav__text">Analyzing recent trends in AI coding</span>
+          </button>
+
+          <div class="de-nav__label">Today</div>
+          <button type="button" class="de-nav__item" aria-current="page" id="active-session-item">
+            <i class="sa-nav-icon" id="active-session-dot"></i>
+            <span class="de-nav__text">用三个子agent同时执行不同的任务</span>
+            <i class="sa-nav-meta" id="active-session-meta">3 SA</i>
+          </button>
+          <button type="button" class="de-nav__item">
+            <i class="sa-nav-icon"><span class="de-dot-status"></span></i>
+            <span class="de-nav__text">Designing a homepage for a travel app</span>
+          </button>
+          <button type="button" class="de-nav__item">
+            <i class="sa-nav-icon"><svg class="de-svg-icon de-svg-icon--s" style="color:var(--color-warning)" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-ic-ide-warning"/></svg></i>
+            <span class="de-nav__text">Generate a button component code</span>
+          </button>
+
+          <div class="de-nav__label">2026/8/30</div>
+          <button type="button" class="de-nav__item">
+            <i class="sa-nav-icon"><svg class="de-svg-icon de-svg-icon--s" style="color:var(--color-success)" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-ic-ide-ok"/></svg></i>
+            <span class="de-nav__text">Basic example of swiper &amp; gesture</span>
+          </button>
+          <button type="button" class="de-nav__item">
+            <i class="sa-nav-icon"><svg class="de-svg-icon de-svg-icon--s" style="color:var(--color-success)" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-ic-ide-ok"/></svg></i>
+            <span class="de-nav__text">Detect performance bottlenecks in EntryAbility</span>
+          </button>
+        </aside>
+
+        <!-- 主工作区：页签 + 对话流 + L3 侧面板 -->
+        <div class="sa-workspace">
+          <div class="de-tabs" role="tablist" aria-label="打开的文件页签">
+            <div class="de-tab" data-selected="true">
+              <button type="button" role="tab" class="de-tab__main" aria-selected="true">
+                <svg class="de-svg-icon de-svg-icon--s" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-ic-ide-chat"/></svg>
+                DevEco Code
+              </button>
+            </div>
+            <div class="de-tab">
+              <button type="button" role="tab" class="de-tab__main" aria-selected="false">
+                <span class="de-tree__badge" data-ext="json">MD</span> error-ui-research.md
+              </button>
+            </div>
+            <div class="de-tab">
+              <button type="button" role="tab" class="de-tab__main" aria-selected="false">
+                <span class="de-tree__badge">TS</span> errors.ts
+              </button>
+            </div>
+            <div class="de-tab">
+              <button type="button" role="tab" class="de-tab__main" aria-selected="false">
+                <span class="de-tree__badge" data-ext="cpp">MD</span> error-ui-spec.md
+              </button>
+            </div>
+          </div>
+
+          <div class="sa-workspace__split">
+            <div class="sa-chat-col">
+              <!-- 对话头部 -->
+              <div class="sa-chat-topbar">
+                <div class="sa-chat-topbar__left">
+                  <span class="de-subagent-avatar de-subagent-avatar--s"><svg aria-hidden="true"><use href="../../design-system/icons/sprite.svg#sa-grad-1"/></svg></span>
+                  <span class="sa-chat-topbar__title">并行核验《AI 聊天工具错误 UI 调研报告》与配套资产</span>
+                </div>
+                <button type="button" class="de-button de-button--secondary de-button--s" id="btn-toggle-drawer">
+                  <svg class="de-svg-icon de-svg-icon--s" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#nu-general-splitvertically"/></svg>
+                  <span>子任务面板</span>
+                </button>
+              </div>
+
+              <!-- L2：对话流滚动区 -->
+              <div class="sa-feed-wrap" id="feed-scroll">
+                <div class="sa-feed" id="chat-feed"></div>
+              </div>
+
+              <!-- 手动上滚时出现 32×32 去底部圆形按钮 -->
+              <div class="sa-scroll-btn-wrap" id="scroll-bottom-wrap" hidden>
+                <button type="button" class="de-scroll-bottom" id="btn-scroll-bottom" aria-label="回到底部">
+                  <svg class="de-svg-icon de-svg-icon--s" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#nu-general-chevrondown"/></svg>
+                </button>
+              </div>
+
+              <!-- 底部输入区 + L1 常驻计数入口 -->
+              <div class="sa-composer-wrap">
+                <div class="sa-composer-inner">
+                  <!-- L1 计数入口（对齐 Claude Code / Cursor / #agent-orchestration 04） -->
+                  <div class="de-setting-row sa-l1-bar sa-zone" id="l1-bar" data-tone="neutral"></div>
+
+                  <div class="de-queued" id="queued-bar" hidden>
+                    <span>排队中 (1)：<strong id="queued-text"></strong></span>
+                    <button type="button" class="de-button de-button--secondary de-button--s" id="btn-cancel-queue">取消</button>
+                  </div>
+
+                  <div class="de-composer">
+                    <textarea class="de-composer__input" id="composer-input" rows="2" placeholder="输入 @ 添加上下文，/ 快速切换功能指令，或点击上方后续动作芯片…"></textarea>
+                    <div class="de-composer__bar">
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                        <button type="button" class="de-icon-button de-icon-button--s" aria-label="添加上下文">
+                          <svg class="de-svg-icon de-svg-icon--s" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-ic-ide-add"/></svg>
+                        </button>
+                        <span class="de-select de-select--ghost" style="width:auto">
+                          <select aria-label="执行模式"><option selected>Goal</option><option>Plan</option><option>Build</option></select>
+                        </span>
+                        <span class="de-select de-select--ghost" style="width:auto">
+                          <select aria-label="模型选择"><option selected>GLM 5.1</option><option>Claude Sonnet 4.6</option><option>DeepSeek-R1</option></select>
+                        </span>
+                        <span class="de-select de-select--ghost" style="width:auto">
+                          <select aria-label="权限配置"><option selected>默认审批</option><option>只读巡检</option><option>全自动（仅沙箱）</option></select>
+                        </span>
+                        <span class="sa-token-ring" title="上下文占用 42% (84K / 200K)" style="--pct:42%"></span>
+                      </div>
+                      <div style="display:flex;align-items:center;gap:6px">
+                        <button type="button" class="de-icon-button de-icon-button--s" aria-label="语音输入">
+                          <svg class="de-svg-icon de-svg-icon--s" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-ic-ide-mic"/></svg>
+                        </button>
+                        <button type="button" class="de-button de-button--primary de-button--s" id="btn-send">
+                          <svg class="de-svg-icon de-svg-icon--s" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-ic-ide-send"/></svg>
+                          <span>发送</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="de-composer__disclaimer">
+                    <span>Content generated by AI is for reference only.</span>
+                    <span>Terms of Use</span>
+                    <span>Privacy Policy</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- L3：右侧子任务面板（支持「三分组列表」与「单子任务详情 + 直接对话」） -->
+            <aside class="sa-drawer sa-zone" id="sa-drawer" aria-label="子任务侧面板"></aside>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 底部状态栏 -->
+      <footer class="de-statusbar">
+        <span class="de-crumb">DevEco › research › error-ui › <strong>error-ui-research.md</strong></span>
+        <span class="de-statusbar__group">
+          <span class="de-lsp-pill"><span class="de-lsp-pill__dot">3</span> Subagent Pool</span>
+          <span>UTF-8</span>
+          <span>LF</span>
+        </span>
+      </footer>
+    </section>
+  </div>
+
+  <!-- ==================== 交互说明与状态规范（设计系统落地文档） ==================== -->
+  <section class="sa-spec" aria-label="子 Agent 交互说明与设计规范">
+    <div class="sa-spec__card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:4px">
+        <h2 style="margin:0">一、三层显示分工（参考 Codex / Claude Code / Antigravity，对齐 #agent-orchestration）</h2>
+        <button type="button" class="de-button de-button--secondary de-button--s" id="btn-spec-annotate">在上方界面高亮 L1 / L2 / L3 区域</button>
+      </div>
+      <p class="sa-spec__lede">同一个子 Agent 在 GUI 中仅出现在三个互补位置，三处与左侧会话树共读同一份状态源。点击下方示意块或徽章，可直接在上方 IDE 中高亮定位对应区域。</p>
+
+      <!-- 结合图进行标识：IDE 空间映射示意图 -->
+      <div class="sa-map" aria-label="IDE 区域位置示意图">
+        <button type="button" class="sa-map__box sa-map__sidebar" data-highlight-zone="zone-session">
+          <strong><span class="sa-pin sa-pin--muted">S</span> 左侧会话树</strong>
+          <span>取主+子合成态（需要你 &gt; 运行中 &gt; 失败 &gt; 完成）</span>
+        </button>
+        <button type="button" class="sa-map__box" data-highlight-zone="orch-box">
+          <strong><span class="sa-pin">L2</span> 对话流子任务组 + AI 四段正文</strong>
+          <span>简洁单行（头像 · 名称 · 动作 · 状态 · 耗时），无左侧粗彩条；下方紧接无卡片四段式正文</span>
+        </button>
+        <button type="button" class="sa-map__box sa-map__drawer" data-highlight-zone="sa-drawer">
+          <strong><span class="sa-pin">L3</span> 右侧子任务面板</strong>
+          <span>按「需要你 / 运行中 / 已结束」三分组；点入看 Prompt → 时间线 → 产物，并支持直接对话</span>
+        </button>
+        <button type="button" class="sa-map__box sa-map__l1" data-highlight-zone="l1-bar">
+          <strong><span class="sa-pin">L1</span> 输入框上方常驻计数条</strong>
+          <span>主 Agent 停了也不消失；有待你变警示色、有失败变红，提供「查看面板 / 全部停止」</span>
+        </button>
+      </div>
+
+      <div class="sa-spec__table-wrap">
+        <table class="sa-spec__table">
+          <thead>
+            <tr><th>层级</th><th>位置</th><th>设计系统组件</th><th>展示内容（简洁中性原则）</th><th>折叠 / 显隐规则</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><button type="button" class="sa-pin sa-pin--btn" data-highlight-zone="l1-bar">L1</button> <b>计数入口</b></td>
+              <td class="sa-nowrap">输入框正上方</td>
+              <td><code>.de-setting-row</code> + <code>.de-dot-status</code></td>
+              <td>聚合计数（如 <code>子任务 3 · 1 待你确认 · 1 运行中</code>），右侧按需提供「查看面板 / 全部停止」。</td>
+              <td>只要有子任务在跑或待确认即常驻，<b>主 Agent 停了也不消失</b>；有待你变警示色，有失败变红。</td>
+            </tr>
+            <tr>
+              <td><button type="button" class="sa-pin sa-pin--btn" data-highlight-zone="orch-box">L2</button> <b>对话流行</b></td>
+              <td class="sa-nowrap">派出步骤下方</td>
+              <td>无框 <code>&lt;details&gt;</code> + 轻量行 + <code>.de-compaction</code></td>
+              <td>一行仅露 4 字段：<code>渐变头像 + 名称 · 动作/结论 · 状态词 · 耗时</code>；模型与 Token 放悬停与面板，<b>无左侧粗彩条</b>。</td>
+              <td>全部结束后自动折叠；<b>等待你确认</b>自动原位展开 <code>.de-unit-approval</code>；用户手动展开过点击子行不误收起。</td>
+            </tr>
+            <tr>
+              <td><button type="button" class="sa-pin sa-pin--btn" data-highlight-zone="sa-drawer">L3</button> <b>子任务面板</b></td>
+              <td class="sa-nowrap">右侧停靠抽屉</td>
+              <td><code>.de-drawer</code>（340–364px）</td>
+              <td>列表态按 <code>需要你 / 运行中 / 已结束</code> 三组排列，行尾用带文字的「停止」按钮；详情态按 <code>Prompt → 时间线 → 产物 → 结果</code> 展示，支持直接发消息。</td>
+              <td><b>不自动弹出</b>打断阅读；仅在用户点击 L1/L2 或「需要你」提醒时打开，不离开主对话。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="sa-spec__grid">
+      <div class="sa-spec__card">
+        <h2>二、子 Agent 6 种状态词与合成优先级</h2>
+        <p class="sa-spec__lede">对话头部与左侧 Session 列表始终取主与子的合成状态，优先级：<b>需要你 &gt; 运行中 &gt; 失败 &gt; 完成 &gt; 空闲</b>。</p>
+        <div class="sa-spec__table-wrap">
+          <table class="sa-spec__table">
+            <thead><tr><th>状态</th><th>实景标识</th><th>行内文案</th><th>行为说明</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><b>运行中</b></td>
+                <td class="sa-nowrap"><span class="sa-state-sample"><span class="sa-pulse"></span>运行中</span></td>
+                <td><code>检查 assets/… (14/18)</code></td>
+                <td>动作随工具步更新；父会话不可显示「已完成」，底部暂不出定格时间。</td>
+              </tr>
+              <tr>
+                <td><b>等待你</b></td>
+                <td class="sa-nowrap"><span class="sa-state-sample" style="border-color:var(--de-ai-wait);color:var(--de-ai-wait-ink)"><span class="de-dot-status" data-tone="warn"></span>等待你确认</span></td>
+                <td><code>等待你确认 / 等待你回答</code></td>
+                <td>授权与提问分开写；L2 原位展开，处理完自动收回。</td>
+              </tr>
+              <tr>
+                <td><b>停止中</b></td>
+                <td class="sa-nowrap"><span class="sa-state-sample"><span class="sa-pulse sa-pulse--muted"></span>停止中…</span></td>
+                <td><code>已发停止，等待回执…</code></td>
+                <td>停止指令已发出但尚未收到子进程回执的过渡态。</td>
+              </tr>
+              <tr>
+                <td><b>已完成</b></td>
+                <td class="sa-nowrap"><span class="sa-state-sample"><span class="de-dot-status" data-tone="success"></span>已完成</span></td>
+                <td><code>12 处引文比对，2 处偏差</code></td>
+                <td>动作只写事实不重复「已完成」；耗时定格，全结束自动收起。</td>
+              </tr>
+              <tr>
+                <td><b>失败</b></td>
+                <td class="sa-nowrap"><span class="sa-state-sample" style="border-color:color-mix(in srgb,var(--color-error) 50%,var(--line));color:var(--color-error)"><span class="de-dot-status" data-tone="error"></span>失败</span></td>
+                <td><code>HTTP 504 · 流超时</code></td>
+                <td>暴露真实错误码与原因，保留已有产出入口，支持单点重试。</td>
+              </tr>
+              <tr>
+                <td><b>已停止</b></td>
+                <td class="sa-nowrap"><span class="sa-state-sample"><span class="de-dot-status" style="background:var(--text-tertiary)"></span>你已停止</span></td>
+                <td><code>你已停止 / 系统已停止</code></td>
+                <td>明确区分用户手动取消与系统中断；停止 ≠ 撤销，已写草稿保留。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="sa-spec__card">
+        <h2>三、停止边界与 AI 返回正文结构化规范</h2>
+        <p class="sa-spec__lede">解决「误点停止」「主停子失联」与「AI 返回文字冗长/色块过重」三类高频痛点。</p>
+        <ul class="sa-spec__rules">
+          <li><b>主停止按钮：</b>仅停主 Agent 与前台子任务，后台子任务继续运行；L1 计数条稳定提示「主 Agent 已停止 · N 个子任务仍在后台运行」并提供「全部停止」。</li>
+          <li><b>全部停止 / 单点停止：</b>先进入 <code>停止中…</code> 等回执；面板行尾用带文字的「停止」按钮防误点；<b>停止 ≠ 撤销</b>，已修改文件保留供审阅。</li>
+          <li><b>AI 返回文字克制原则（<code>.de-unit-prose</code>）：</b>运行中只给「1 句进展 + 2 条先行要点」，不写元话术、不提前落定底部时间戳；完成态结论句只加粗 1 个核心数字，差错比对用删除线旧值 + 正确值（如 <span class="sa-diff-del"><code>6391</code></span> → <code>6234</code>）。</li>
+          <li><b>四段固定节奏与轻量化芯片：</b>① 结论先行 → ② 指标表 / 轻量淡蓝 <code>.de-file-link</code>（不抢主视觉、不孤立括号）/ 默认 5 行上限 10 行代码块 / Artifact 产物卡 → ③ 无左侧彩条、1px 细描边浅底风险 Callout → ④ 6–8 字短动词后续动作芯片。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="sa-toast" id="sa-toast" hidden role="status" aria-live="polite">
+  <svg class="de-svg-icon de-svg-icon--s" style="color:var(--color-info)" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-ic-ide-ok"/></svg>
+  <span id="sa-toast-text"></span>
+</div>
+
+<script>
+(function () {
+  const Q = '"';
+  function iconUse(id, cls, style) {
+    return '<svg class="' + (cls || 'de-svg-icon de-svg-icon--s') + '"' + (style ? ' style="' + style + '"' : '') + ' aria-hidden="true"><use href=' + Q + '../../design-system/icons/sprite.svg#' + id + Q + '/></svg>';
+  }
+  function avatarHtml(gradId, small) {
+    return '<span class="de-subagent-avatar' + (small ? ' de-subagent-avatar--s' : '') + '"><svg aria-hidden="true"><use href=' + Q + '../../design-system/icons/sprite.svg#' + gradId + Q + '/></svg></span>';
+  }
+
+  const AGENTS = {
+    verifier: {
+      id: 'verifier',
+      name: '引文核验',
+      slug: 'citation-verifier',
+      avatar: 'sa-grad-3',
+      roleLabel: '检索核验',
+      model: 'GLM-5.1-Air',
+      outputFile: 'citation-diff.md',
+      filesCount: 7,
+      tokens: '3.8K',
+      elapsed: { running: '6.2s', waiting: '6.2s', 'parent-stopped': '6.2s', completed: '6.2s', failed: '6.2s' },
+      prompt: '核对 docs/error-ui-research.md 中全部截图引文与源码行号，将差异写入 out/citation-diff.md（只读原报告）。',
+      action: {
+        running: '12 处引文与源码行号比对，定位 2 处偏差',
+        waiting: '12 处引文与源码行号比对，定位 2 处偏差',
+        'parent-stopped': '12 处引文与源码行号比对，定位 2 处偏差',
+        completed: '12 处引文与源码行号比对，定位 2 处偏差',
+        failed: '12 处引文与源码行号比对，定位 2 处偏差'
+      },
+      tools: [
+        { verb: '读取', target: 'docs/error-ui-research.md', meta: '248 行' },
+        { verb: '核对', target: 'assets/huggingchat-context-limit.png', meta: '6234 字符' },
+        { verb: '核对', target: 'assets/huggingchat-login-modal.png', meta: '文案比对' },
+        { verb: '定位', target: 'src/lib/errors.ts:4', meta: '兜底文案' },
+        { verb: '定位', target: 'src/components/LoginModal-old.gblob:27', meta: '旧版措辞' }
+      ],
+      findings: [
+        '报告第 213 行将 context-limit 原文数字 6234 误写为 6391。',
+        '报告第 212 行多出截图未出现的 "a free Hugging Face account / continue using HuggingChat"。',
+        '源码证据链吻合：errors.ts:4 与 LoginModal-old.gblob:27 均成立。'
+      ]
+    },
+    auditor: {
+      id: 'auditor',
+      name: '图片资产审计',
+      slug: 'asset-auditor',
+      avatar: 'sa-grad-7',
+      roleLabel: '资产审阅',
+      model: 'GLM-5.1-Vision',
+      outputFile: 'asset-audit-manifest.json',
+      filesCount: 18,
+      tokens: '5.1K',
+      elapsed: { running: '8.4s', waiting: '9.1s', 'parent-stopped': '10.6s', completed: '11.8s', failed: '7.3s' },
+      prompt: '检查 assets/ 下 18 张截图的真实文件头格式与引用情况，输出 out/asset-audit-manifest.json；若需删除或转码先请求确认。',
+      action: {
+        running: '检查 assets/ 截图魔数与分辨率 (14/18)…',
+        waiting: '等待你确认：将 WebP 转码为 PNG 并清理 2 张冗余图',
+        'parent-stopped': '后台继续扫描剩余 4 张截图并生成清单…',
+        completed: '扫描 18 张截图，发现 1 处 WebP 伪装与 2 张冗余',
+        failed: '你已停止（已扫描 12/18 张，清单草稿已保留）'
+      },
+      tools: [
+        { verb: '扫描', target: 'assets/*.png', meta: '18 个文件' },
+        { verb: '魔数检查', target: 'assets/huggingchat-login-modal.png', meta: 'RIFF/WEBP' },
+        { verb: '差集比对', target: 'docs/error-ui-research.md', meta: '2 张未引用' },
+        { verb: '写入', target: 'out/asset-audit-manifest.json', meta: '4.2 KB' }
+      ],
+      findings: [
+        'huggingchat-login-modal.png 文件头为 RIFF/WEBP，扩展名误标为 .png。',
+        'assets/draft-retry-v1.png 与 assets/temp-toast-old.png 未被任何文档引用（共 1.8 MB）。',
+        '其余 15 张截图分辨率与 DPR 均达标。'
+      ]
+    },
+    writer: {
+      id: 'writer',
+      name: '落地规格撰写',
+      slug: 'spec-writer',
+      avatar: 'sa-grad-2',
+      roleLabel: '规格设计',
+      model: 'Claude-Sonnet',
+      outputFile: 'error-ui-spec.md',
+      filesCount: 6,
+      tokens: '6.4K',
+      elapsed: { running: '12.1s', waiting: '12.4s', 'parent-stopped': '14.0s', completed: '18.4s', failed: '19.2s' },
+      prompt: '对照 DevEco 设计系统 .de-unit-alert 与 .de-tool-error 规范，生成错误分级 UI 落地规格 out/error-ui-spec.md。',
+      action: {
+        running: '撰写 Token 超限 / 鉴权 / 工具报错三级状态矩阵…',
+        waiting: '继续生成 429 限流退避与流式中断恢复条款…',
+        'parent-stopped': '后台继续写入 error-ui-spec.md (132/186 行)…',
+        completed: '产出 3 级错误 UI 规范与 12 条验收项',
+        failed: '失败 · HTTP 504（写入 out/error-ui-spec.md 前流中断）'
+      },
+      tools: [
+        { verb: '读取', target: 'design-system/tokens/components.css', meta: '.de-unit-alert' },
+        { verb: '读取', target: 'src/lib/errors.ts', meta: '14 个错误码' },
+        { verb: '生成', target: 'out/error-ui-spec.md', meta: '186 行' }
+      ],
+      findings: [
+        '收敛为 3 级呈现：行内可重试（.de-tool-error）、阻塞确认（.de-unit-approval）、不可修复环境异常（.de-unit-alert，不给伪修复按钮）。',
+        '补齐流式中断后「保留进度 + 继续生成」与 429 退避倒计时模板。',
+        '已输出 error-ui-spec.md 与 TypeScript 分级配置。'
+      ],
+      errorMsg: 'HTTP 504 · 上游模型流响应超时（19.2s），工作区未产生半成品脏文件，已有分析上下文可复用重试。'
+    }
+  };
+
+  const SCENE_STATES = {
+    running:          { verifier: 'done', auditor: 'running', writer: 'running' },
+    waiting:          { verifier: 'done', auditor: 'waiting', writer: 'running' },
+    'parent-stopped': { verifier: 'done', auditor: 'running', writer: 'running' },
+    completed:        { verifier: 'done', auditor: 'done',    writer: 'done' },
+    failed:           { verifier: 'done', auditor: 'stopped', writer: 'error' }
+  };
+
+  let currentScene = 'completed';
+  let runtimeOverride = {}; // 允许用户交互点击「停止」「停止中…」实时变更单行状态
+  let orchExpanded = null; // null = 跟随场景默认（完成态默认收起，其余展开）；用户手动切换后保持，不被点击子行冲掉
+  let drawerOpen = true;
+  let drawerView = 'list'; // 'list' | 'detail'
+  let selectedAgentId = 'verifier';
+  let codeExpanded = false;
+  let directMessages = { verifier: [], auditor: [], writer: [] };
+
+  const feedEl = document.getElementById('chat-feed');
+  const feedScroll = document.getElementById('feed-scroll');
+  const drawerEl = document.getElementById('sa-drawer');
+  const l1Bar = document.getElementById('l1-bar');
+  const scrollBtnWrap = document.getElementById('scroll-bottom-wrap');
+  const activeSessionDot = document.getElementById('active-session-dot');
+  const activeSessionMeta = document.getElementById('active-session-meta');
+  const sceneHint = document.getElementById('scene-hint');
+  const toastEl = document.getElementById('sa-toast');
+  const toastText = document.getElementById('sa-toast-text');
+  const queuedBar = document.getElementById('queued-bar');
+  const queuedText = document.getElementById('queued-text');
+
+  let toastTimer = null;
+  function showToast(msg) {
+    toastText.textContent = msg;
+    toastEl.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastEl.hidden = true; }, 2600);
+  }
+
+  function getAgentState(id) {
+    return runtimeOverride[id] || SCENE_STATES[currentScene][id];
+  }
+
+  function getCounts() {
+    const list = ['verifier', 'auditor', 'writer'].map((id) => getAgentState(id));
+    return {
+      total: 3,
+      waiting: list.filter((s) => s === 'waiting').length,
+      running: list.filter((s) => s === 'running').length,
+      stopping: list.filter((s) => s === 'stopping').length,
+      done: list.filter((s) => s === 'done').length,
+      error: list.filter((s) => s === 'error').length,
+      stopped: list.filter((s) => s === 'stopped').length
+    };
+  }
+
+  function statusMeta(state) {
+    if (state === 'running')  return { dot: '<span class="sa-pulse"></span>', label: '运行中', tone: 'running' };
+    if (state === 'waiting')  return { dot: '<span class="de-dot-status" data-tone="warn"></span>', label: '等待你确认', tone: 'waiting' };
+    if (state === 'stopping') return { dot: '<span class="sa-pulse sa-pulse--muted"></span>', label: '停止中…', tone: 'stopped' };
+    if (state === 'error')    return { dot: '<span class="de-dot-status" data-tone="error"></span>', label: '失败', tone: 'error' };
+    if (state === 'stopped')  return { dot: '<span class="de-dot-status" style="background:var(--text-tertiary)"></span>', label: '你已停止', tone: 'stopped' };
+    return { dot: '<span class="de-dot-status" data-tone="success"></span>', label: '已完成', tone: 'done' };
+  }
+
+  function renderHeaderAndSession(c) {
+    // 左侧会话树合成优先级：需要你 > 运行中/停止中 > 失败 > 完成
+    if (c.waiting > 0) {
+      activeSessionDot.innerHTML = `<span class="de-dot-status" data-tone="warn"></span>`;
+      activeSessionMeta.textContent = '1 待你';
+    } else if (c.running > 0 || c.stopping > 0) {
+      activeSessionDot.innerHTML = `<span class="sa-pulse"></span>`;
+      activeSessionMeta.textContent = `${c.running || c.stopping} 运行`;
+    } else if (c.error > 0) {
+      activeSessionDot.innerHTML = iconUse('hm-ic-ide-fail', 'de-svg-icon de-svg-icon--s', 'color:var(--color-error)');
+      activeSessionMeta.textContent = '1 失败';
+    } else {
+      activeSessionDot.innerHTML = iconUse('hm-ic-ide-ok', 'de-svg-icon de-svg-icon--s', 'color:var(--color-success)');
+      activeSessionMeta.textContent = '3 完成';
+    }
+  }
+
+  function renderL1Bar(c) {
+    if (c.waiting > 0) {
+      l1Bar.dataset.tone = 'waiting';
+      l1Bar.innerHTML = `
+        <span class="sa-l1-bar__left">
+          <span class="de-dot-status" data-tone="warn"></span>
+          <span><strong>子任务 3</strong> · 1 待你确认（asset-auditor）· ${c.running} 运行中 · ${c.done} 已完成</span>
+        </span>
+        <span class="sa-l1-bar__actions">
+          <button type="button" class="de-button de-button--secondary de-button--s" id="l1-open-panel">查看面板</button>
+          <button type="button" class="de-button de-button--primary de-button--s" id="l1-locate-approval">去确认</button>
+        </span>`;
+    } else if (currentScene === 'parent-stopped' && c.running > 0) {
+      l1Bar.dataset.tone = 'neutral';
+      l1Bar.innerHTML = `
+        <span class="sa-l1-bar__left">
+          <span class="sa-pulse"></span>
+          <span><strong>主 Agent 已停止</strong> · ${c.running} 个子任务仍在后台运行</span>
+        </span>
+        <span class="sa-l1-bar__actions">
+          <button type="button" class="de-button de-button--secondary de-button--s" id="l1-open-panel">查看面板</button>
+          <button type="button" class="de-button de-button--danger de-button--s" id="l1-stop-all">全部停止</button>
+        </span>`;
+    } else if (c.running > 0 || c.stopping > 0) {
+      l1Bar.dataset.tone = 'neutral';
+      const txt = c.stopping > 0
+        ? `<strong>子任务 3</strong> · ${c.stopping} 停止中（等待子进程回执）…`
+        : `<strong>子任务 3</strong> · ${c.running} 运行中 · ${c.done} 已完成`;
+      l1Bar.innerHTML = `
+        <span class="sa-l1-bar__left">
+          <span class="${c.stopping > 0 ? 'sa-pulse sa-pulse--muted' : 'sa-pulse'}"></span>
+          <span>${txt}</span>
+        </span>
+        <span class="sa-l1-bar__actions">
+          <button type="button" class="de-button de-button--secondary de-button--s" id="l1-open-panel">查看面板</button>
+          <button type="button" class="de-button de-button--danger de-button--s" id="l1-stop-all">全部停止</button>
+        </span>`;
+    } else if (c.error > 0) {
+      l1Bar.dataset.tone = 'error';
+      l1Bar.innerHTML = `
+        <span class="sa-l1-bar__left">
+          <span class="de-dot-status" data-tone="error"></span>
+          <span><strong>子任务 3</strong> · ${c.done} 已完成 · ${c.error} 失败 · ${c.stopped} 你已停止</span>
+        </span>
+        <span class="sa-l1-bar__actions">
+          <button type="button" class="de-button de-button--secondary de-button--s" id="l1-open-panel">查看面板</button>
+          <button type="button" class="de-button de-button--secondary de-button--s" id="l1-retry-failed">重试失败项</button>
+        </span>`;
+    } else {
+      l1Bar.dataset.tone = 'quiet';
+      l1Bar.innerHTML = `
+        <span class="sa-l1-bar__left" style="color:var(--text-tertiary)">
+          <span class="sa-avatar-stack">${avatarHtml('sa-grad-3', true)}${avatarHtml('sa-grad-7', true)}${avatarHtml('sa-grad-2', true)}</span>
+          <span>3 个子任务已完成 · 18.4s</span>
+        </span>
+        <span class="sa-l1-bar__actions">
+          <button type="button" class="sa-code-toggle" id="l1-open-panel">查看轨迹 ›</button>
+        </span>`;
+    }
+  }
+
+  function renderL2Row(agent) {
+    const st = getAgentState(agent.id);
+    const sm = statusMeta(st);
+    const isSel = drawerOpen && drawerView === 'detail' && selectedAgentId === agent.id;
+    const actionText = st === 'stopping'
+      ? '已发送停止指令，等待回执…'
+      : (st === 'stopped' && currentScene !== 'failed' ? '你已停止（已有进度已保留）' : agent.action[currentScene]);
+    const tip = `${agent.slug} · 模型 ${agent.model} · 用量 ${agent.tokens} tokens · 点击在右侧面板查看完整过程`;
+
+    return `
+      <div class="sa-row" data-state="${st}" data-selected="${isSel}" data-open-detail="${agent.id}" title="${tip}" role="button" tabindex="0">
+        <div class="sa-row__left">
+          ${avatarHtml(agent.avatar, true)}
+          <span class="sa-row__name">${agent.name}</span>
+          <span class="sa-row__action">${actionText}</span>
+        </div>
+        <div class="sa-row__right">
+          <span class="sa-row__status" data-tone="${sm.tone}">${sm.dot}<span>${sm.label}</span></span>
+          <span class="sa-row__time">${agent.elapsed[currentScene]}</span>
+          ${iconUse('nu-general-chevronright', 'de-svg-icon de-svg-icon--s sa-row__chev')}
+        </div>
+      </div>`;
+  }
+
+  function renderFeed(c) {
+    const hints = {
+      running: '<b>① 并行运行中：</b>对话流仅留简洁中性单行（模型与 Token 放悬停与侧面板），右侧面板按「运行中 / 已结束」分组，行尾提供带文字的「停止」按钮。',
+      waiting: '<b>② 等待你确认：</b>将「等你」从运行中拆出并置顶；L2 对话流原位展开 <code>.de-unit-approval</code> 标明来源子任务，L1 计数条与侧栏会话行同步变警示色。',
+      'parent-stopped': '<b>③ 主停子未停：</b>点击主停止仅停主 Agent，2 个后台子任务继续运行；回复末尾与 L1 计数条稳定保留状态与「全部停止」（先进入「停止中…」等待回执）。',
+      completed: '<b>④ 全部完成 · 结构化汇总：</b>子任务组自动收敛，经 <code>.de-compaction</code> 汇合分隔线进入 <code>.de-unit-prose</code> 无卡片四段式结构化正文。',
+      failed: '<b>⑤ 失败与手动停止：</b>真实错误码（HTTP 504）与「你已停止」分开呈现；停止不等于撤销，已扫清单与草稿保留可查看或单点重试。'
+    };
+    sceneHint.innerHTML = hints[currentScene];
+
+    const isOrchOpen = orchExpanded !== null ? orchExpanded : (currentScene !== 'completed');
+    const orchOpen = isOrchOpen ? 'open' : '';
+    const parts = [];
+    if (c.waiting) parts.push(`${c.waiting} 待你确认`);
+    if (c.running) parts.push(`${c.running} 运行中`);
+    if (c.stopping) parts.push(`${c.stopping} 停止中`);
+    if (c.done) parts.push(`${c.done} 已完成`);
+    if (c.error) parts.push(`${c.error} 失败`);
+    if (c.stopped) parts.push(`${c.stopped} 你已停止`);
+
+    let approvalBlock = '';
+    if (currentScene === 'waiting' && getAgentState('auditor') === 'waiting') {
+      approvalBlock = `
+        <div class="de-unit-approval" id="inline-approval">
+          <div class="de-unit-approval__head">
+            <span style="display:inline-flex;align-items:center;gap:6px">
+              ${avatarHtml('sa-grad-7', true)}
+              <span>图片资产审计（asset-auditor）等待你确认</span>
+            </span>
+            <span style="font-size:11.5px">写入工作区文件</span>
+          </div>
+          <div style="font-size:12.5px">检测到 <code>assets/huggingchat-login-modal.png</code> 实为 WebP 编码，且 2 张旧草图未被引用。是否允许执行转码并移入回收目录？</div>
+          <div class="de-unit-approval__cmd">convert assets/huggingchat-login-modal.png -format png &amp;&amp; mv assets/draft-retry-v1.png assets/temp-toast-old.png .trash/</div>
+          <div class="de-unit-approval__actions">
+            <button type="button" class="de-button de-button--secondary de-button--s" id="btn-deny-approval">拒绝（仅记录清单）</button>
+            <button type="button" class="de-button de-button--primary de-button--s" id="btn-allow-approval">允许执行</button>
+          </div>
+        </div>`;
+    }
+
+    let parentStoppedBlock = '';
+    if (currentScene === 'parent-stopped') {
+      parentStoppedBlock = `
+        <div class="de-tool-error">
+          ${iconUse('hm-工具栏-stop', 'de-svg-icon de-svg-icon--s', 'color:var(--text-secondary)')}
+          <div class="de-tool-error__msg">主 Agent 本轮已由你停止 · 后台仍有 ${c.running} 个子任务在运行（查看面板或全部停止）</div>
+          <button type="button" class="de-button de-button--primary de-button--s" id="btn-resume-parent">继续主对话</button>
+        </div>`;
+    }
+
+    const handoffHtml = currentScene === 'running'
+      ? ''
+      : `<div class="de-compaction">${
+          currentScene === 'waiting' ? '← asset-auditor 暂停等待确认'
+          : currentScene === 'parent-stopped' ? '← 主 Agent 已停止 · 后台子任务独立运行'
+          : currentScene === 'failed' ? '← 1 路完成 · 1 路失败 · 1 路由你停止'
+          : '← 3 个子任务已汇合'
+        }</div>`;
+
+    let mainBody = '';
+    if (currentScene === 'completed') {
+      mainBody = `
+        <div class="de-unit-prose">
+          <p class="sa-lead">三路核验已全部完成：报告存在 <strong>2 处引文偏差</strong>（源码证据链吻合），图片目录发现 1 处 WebP 伪装与 2 张未引用冗余图，并已输出 3 级错误 UI 落地规格。</p>
+
+          <h5>关键核验结论</h5>
+          <ul class="sa-checklist">
+            <li><span class="sa-checklist__idx">1.</span><span class="sa-checklist__body"><strong>数字引文偏差：</strong><a href="#jump" class="de-file-link" data-jump="docs/error-ui-research.md:213">error-ui-research.md:213</a> 应将 <span class="sa-diff-del"><code>6391</code></span> 修正为 <code>6234</code>（对照 <a href="#jump" class="de-file-link" data-jump="assets/huggingchat-context-limit.png">huggingchat-context-limit.png</a>）。</span></li>
+            <li><span class="sa-checklist__idx">2.</span><span class="sa-checklist__body"><strong>多余引文与源码核对：</strong>第 212 行多出未在截图出现的后半句；<a href="#jump" class="de-file-link" data-jump="src/lib/errors.ts:4">errors.ts:4</a> 与 <a href="#jump" class="de-file-link" data-jump="src/components/LoginModal-old.gblob:27">LoginModal-old.gblob:27</a> 的源码证据均成立。</span></li>
+            <li><span class="sa-checklist__idx">3.</span><span class="sa-checklist__body"><strong>错误 UI 分级：</strong>按设计系统收敛为 <code>inline-retry</code>（可重试）、<code>blocking-auth</code>（阻塞鉴权）与 <code>fatal-env</code>（不可修复，不提供伪修复按钮）三类。</span></li>
+          </ul>
+
+          <div class="sa-code-card" id="spec-code-card" data-expanded="${codeExpanded}">
+            <div class="sa-code-card__head">
+              <span>错误分级配置片段 · <a href="#jump" class="de-file-link" data-jump="out/error-ui-spec.md:42">error-ui-spec.md:42</a></span>
+              <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-tertiary)">TypeScript · 10 行</span>
+            </div>
+            <div class="sa-code-card__body">
+              <div class="de-code-line"><span class="de-code-gutter">1</span><span class="de-code-content"><span class="kw">export const</span> ERROR_UI_POLICY = {</span></div>
+              <div class="de-code-line"><span class="de-code-gutter">2</span><span class="de-code-content">  CONTEXT_LIMIT: { component: <span class="str">'de-unit-alert'</span>, tone: <span class="str">'warn'</span>, retryable: <span class="kw">false</span> },</span></div>
+              <div class="de-code-line"><span class="de-code-gutter">3</span><span class="de-code-content">  GUEST_QUOTA:   { component: <span class="str">'de-unit-approval'</span>, tone: <span class="str">'wait'</span>, action: <span class="str">'sign_in'</span> },</span></div>
+              <div class="de-code-line"><span class="de-code-gutter">4</span><span class="de-code-content">  TOOL_TIMEOUT:  { component: <span class="str">'de-tool-error'</span>, tone: <span class="str">'error'</span>, retryable: <span class="kw">true</span> },</span></div>
+              <div class="de-code-line"><span class="de-code-gutter">5</span><span class="de-code-content">  ENV_OFFLINE:   { component: <span class="str">'de-unit-alert'</span>, tone: <span class="str">'error'</span>, hideFixBtn: <span class="kw">true</span> },</span></div>
+              <div class="de-code-line"><span class="de-code-gutter">6</span><span class="de-code-content">  RATE_LIMITED:  { component: <span class="str">'de-unit-alert'</span>, tone: <span class="str">'notice'</span>, backoffSec: 15 },</span></div>
+              <div class="de-code-line"><span class="de-code-gutter">7</span><span class="de-code-content">  SUBAGENT_FAIL: { component: <span class="str">'de-subagent'</span>, isolate: <span class="kw">true</span>, singleRetry: <span class="kw">true</span> },</span></div>
+              <div class="de-code-line"><span class="de-code-gutter">8</span><span class="de-code-content">  STREAM_ABORT:  { preservePartial: <span class="kw">true</span>, showContinueBtn: <span class="kw">true</span> },</span></div>
+              <div class="de-code-line"><span class="de-code-gutter">9</span><span class="de-code-content">  FALLBACK_MSG:  <span class="str">'Oops, something went wrong.'</span>, <span class="cm">// 对齐 errors.ts:4</span></span></div>
+              <div class="de-code-line"><span class="de-code-gutter">10</span><span class="de-code-content">} <span class="kw">as const</span>;</span></div>
+            </div>
+            <div class="sa-code-card__foot">
+              <button type="button" class="sa-code-toggle" id="btn-toggle-code">${codeExpanded ? '收起至默认 5 行' : '展开全部 10 行（上限 10 行）'}</button>
+            </div>
+          </div>
+
+          <div class="sa-artifacts">
+            <button type="button" class="sa-artifact" data-open-detail="writer">
+              ${avatarHtml('sa-grad-2', true)}
+              <span class="sa-artifact__title">error-ui-spec.md</span>
+              <span class="sa-artifact__sub">186 行</span>
+            </button>
+            <button type="button" class="sa-artifact" data-open-detail="auditor">
+              ${avatarHtml('sa-grad-7', true)}
+              <span class="sa-artifact__title">asset-audit-manifest.json</span>
+              <span class="sa-artifact__sub">18 张清单</span>
+            </button>
+          </div>
+
+          <div class="de-next-actions">
+            <button type="button" class="de-next-action" data-queue-action="直接修正 error-ui-research.md 第 212–213 行的 2 处引文偏差">${iconUse('hm-ic-ide-ok')} 修正 2 处引文</button>
+            <button type="button" class="de-next-action" data-queue-action="将 huggingchat-login-modal.png 转码为真 PNG 并清理 2 张冗余图">${iconUse('hm-ic-ide-file')} 转码 WebP 并清理冗余</button>
+            <button type="button" class="de-next-action" data-queue-action="按 error-ui-spec.md 生成错误态组件补丁">${iconUse('hm-ic-ide-codebase')} 生成错误态组件补丁</button>
+          </div>
+        </div>`;
+    } else if (currentScene === 'failed') {
+      mainBody = `
+        <div class="de-unit-prose">
+          <p class="sa-lead">已完成 1 路核验，其余 2 路未完成：<code>spec-writer</code> 超时失败，<code>asset-auditor</code> 由你停止（已扫描的 12 张清单草稿已保留）。</p>
+        </div>
+        <div class="de-unit-alert" data-tone="error">
+          <div style="display:flex;align-items:center;gap:6px;font-weight:600;color:var(--color-error)">
+            ${iconUse('hm-ic-ide-fail', 'de-svg-icon de-svg-icon--s', 'color:var(--color-error)')}
+            <span>spec-writer 失败 · HTTP 504（19.2s）</span>
+          </div>
+          <div>生成 <code>out/error-ui-spec.md</code> 前上游模型流超时中断，工作区无脏文件。可单独重跑该子任务，或查看失败前已读取的上下文。</div>
+          <div class="de-unit-alert__links">
+            <button type="button" class="de-unit-alert__link" id="btn-inline-retry">仅重试 spec-writer</button>
+            <button type="button" class="de-unit-alert__link" data-open-detail="writer">在侧面板查看现场</button>
+          </div>
+        </div>`;
+    } else {
+      mainBody = `
+        <div class="de-unit-prose">
+          <p class="sa-lead"><strong>引文核验</strong>已率先返回，其余两路完成后统一汇总：</p>
+          <ul class="sa-checklist">
+            <li><span class="sa-checklist__idx">1.</span><span class="sa-checklist__body"><a href="#jump" class="de-file-link" data-jump="docs/error-ui-research.md:213">error-ui-research.md:213</a> 将上下文上限 <span class="sa-diff-del"><code>6391</code></span> 写错，截图原文为 <code>6234</code>。</span></li>
+            <li><span class="sa-checklist__idx">2.</span><span class="sa-checklist__body"><a href="#jump" class="de-file-link" data-jump="docs/error-ui-research.md:212">error-ui-research.md:212</a> 多写了一句截图未出现的英文提示，源码核对均吻合。</span></li>
+          </ul>
+        </div>`;
+    }
+
+    const orchRightMeta = currentScene === 'completed'
+      ? '<span style="font-size:11.5px;color:var(--text-tertiary);font-variant-numeric:tabular-nums">共 18.4s</span>'
+      : (c.running > 0 ? '<span style="font-size:11.5px;color:var(--text-tertiary);font-variant-numeric:tabular-nums">12.1s</span>' : '');
+
+    const msgBarHtml = (c.running > 0 || c.stopping > 0 || c.waiting > 0)
+      ? ''
+      : `<div class="de-ai-msgbar" style="padding-top:2px">
+          <button type="button" class="de-ai-msgbar__btn" id="btn-copy-reply">${iconUse('hm-ic-ide-copy')}<span>复制</span></button>
+          <button type="button" class="de-ai-msgbar__btn" id="btn-regen-reply" title="重新执行">${iconUse('hm-ic-ide-refresh')}</button>
+          <span class="de-ai-msgbar__time">15:30 · 15.3K tokens</span>
+        </div>`;
+
+    feedEl.innerHTML = `
+      <div class="de-unit-user"><span>用三个子agent同时执行不同的任务</span></div>
+
+      <details class="de-unit-thinking">
+        <summary>
+          ${iconUse('hm-ic-ide-arrow', 'de-svg-icon de-unit-thinking__arrow')}
+          <strong>Deep Thinking</strong>
+          <span class="de-unit-thinking__summary">拆分为引文核验、图片审计、规格撰写三路并行，分别写入独立产物文件</span>
+          <span style="font-variant-numeric:tabular-nums;color:var(--text-tertiary)">4.2s</span>
+        </summary>
+        <div class="de-unit-thinking__body">三路子任务只读共享同一份调研报告与 assets/ 目录，产物分别写入 citation-diff.md、asset-audit-manifest.json、error-ui-spec.md，互不覆盖。</div>
+      </details>
+
+      <details class="de-unit-toolcall">
+        <summary>
+          ${iconUse('hm-ic-ide-arrow', 'de-svg-icon de-unit-thinking__arrow')}
+          <span>已读取工作区上下文</span>
+          <span style="color:var(--text-tertiary)">12 个文件</span>
+        </summary>
+        <div class="de-unit-toolcall__list">
+          <div class="de-unit-toolcall__item">${iconUse('hm-ic-ide-file')}<span>docs/error-ui-research.md (248 行)</span></div>
+          <div class="de-unit-toolcall__item">${iconUse('hm-ic-ide-file')}<span>src/lib/errors.ts (64 行)</span></div>
+          <div class="de-unit-toolcall__item">${iconUse('hm-ic-ide-file')}<span>src/components/LoginModal-old.gblob (92 行)</span></div>
+          <div class="de-unit-toolcall__item">${iconUse('hm-ic-ide-file')}<span>assets/huggingchat-context-limit.png</span></div>
+          <div class="de-unit-toolcall__item">${iconUse('hm-ic-ide-file')}<span>assets/huggingchat-login-modal.png</span></div>
+        </div>
+      </details>
+
+      <!-- L2：简洁中性并行协作组（无外框大盒、无左侧粗彩条） -->
+      <details class="sa-orch sa-zone" id="orch-box" ${orchOpen}>
+        <summary>
+          <span class="sa-pin sa-zone-tag">L2 · 对话流子任务组</span>
+          <div class="sa-orch__left">
+            ${iconUse('hm-ic-ide-arrow', 'de-svg-icon de-unit-thinking__arrow')}
+            <strong>子任务 3</strong>
+            <span class="sa-orch__stats">· ${parts.join(' · ')}</span>
+          </div>
+          ${orchRightMeta}
+        </summary>
+        <div class="sa-orch__body">
+          ${renderL2Row(AGENTS.verifier)}
+          ${renderL2Row(AGENTS.auditor)}
+          ${renderL2Row(AGENTS.writer)}
+        </div>
+      </details>
+
+      ${approvalBlock}
+      ${parentStoppedBlock}
+
+      ${handoffHtml}
+      ${mainBody}
+
+      ${msgBarHtml}
+    `;
+  }
+
+  function renderDrawer() {
+    drawerEl.hidden = !drawerOpen;
+    if (!drawerOpen) return;
+
+    if (drawerView === 'list') {
+      const ids = ['verifier', 'auditor', 'writer'];
+      const needYou = ids.filter((id) => getAgentState(id) === 'waiting');
+      const running = ids.filter((id) => ['running', 'stopping'].includes(getAgentState(id)));
+      const ended = ids.filter((id) => ['done', 'error', 'stopped'].includes(getAgentState(id)));
+
+      const renderGroupItem = (id) => {
+        const a = AGENTS[id];
+        const st = getAgentState(id);
+        const sm = statusMeta(st);
+        const canStop = st === 'running' || st === 'waiting';
+        const actText = st === 'stopping' ? '停止中，等待回执…' : a.action[currentScene];
+        return `
+          <div class="sa-drawer__item" data-open-detail="${id}" title="模型 ${a.model} · 用量 ${a.tokens} tokens">
+            <div class="sa-drawer__item-top">
+              <span style="display:inline-flex;align-items:center;gap:6px;min-width:0">
+                ${avatarHtml(a.avatar, true)}
+                <strong style="font-size:12.5px;white-space:nowrap">${a.name}</strong>
+              </span>
+              <span style="display:inline-flex;align-items:center;gap:6px;flex:none">
+                <span class="sa-row__status" data-tone="${sm.tone}" style="font-size:11px">${sm.dot}${sm.label}</span>
+                ${canStop ? `<button type="button" class="de-button de-button--secondary de-button--s" data-stop-one="${id}">停止</button>` : ''}
+              </span>
+            </div>
+            <div class="sa-drawer__item-action">${actText}</div>
+            <div class="sa-drawer__item-meta">
+              <span>${a.model} · ${a.tokens} tokens</span>
+              <span>${a.elapsed[currentScene]}</span>
+            </div>
+          </div>`;
+      };
+
+      drawerEl.innerHTML = `
+        <div class="sa-drawer__head">
+          <div class="sa-drawer__title-group">
+            <div>
+              <div class="sa-drawer__name">子任务监控（3）</div>
+              <div class="sa-drawer__sub">由 主 Agent 派出 · 运行中优先</div>
+            </div>
+          </div>
+          <button type="button" class="de-icon-button de-icon-button--s" id="btn-close-drawer" aria-label="关闭面板">×</button>
+        </div>
+        <div class="sa-drawer__body">
+          ${needYou.length ? `<div><div class="sa-drawer__group-title"><span>需要你 (${needYou.length})</span></div><div style="display:flex;flex-direction:column;gap:6px">${needYou.map(renderGroupItem).join('')}</div></div>` : ''}
+          ${running.length ? `<div><div class="sa-drawer__group-title"><span>运行中 (${running.length})</span></div><div style="display:flex;flex-direction:column;gap:6px">${running.map(renderGroupItem).join('')}</div></div>` : ''}
+          ${ended.length ? `<div><div class="sa-drawer__group-title"><span>已结束 (${ended.length})</span></div><div style="display:flex;flex-direction:column;gap:6px">${ended.map(renderGroupItem).join('')}</div></div>` : ''}
+        </div>`;
+    } else {
+      const a = AGENTS[selectedAgentId];
+      const st = getAgentState(a.id);
+      const sm = statusMeta(st);
+      const canStop = st === 'running' || st === 'waiting';
+      const toolsHtml = a.tools.map((t) => `
+        <div class="de-unit-action">
+          <span class="de-unit-action__verb">${t.verb}</span>
+          <span class="de-unit-action__target">${t.target}</span>
+          <span class="de-unit-action__meta">${t.meta}</span>
+        </div>`).join('');
+
+      const resultHtml = st === 'error'
+        ? `<div class="de-unit-alert" data-tone="error"><div>${a.errorMsg}</div><div class="de-unit-alert__links"><button type="button" class="de-unit-alert__link" id="drawer-retry-one">重试 ${a.slug}</button></div></div>`
+        : `<ul class="sa-checklist">${a.findings.map((f, i) => `<li><span class="sa-checklist__idx">${i + 1}</span><span class="sa-checklist__body">${f}</span></li>`).join('')}</ul>`;
+
+      const extraMsgs = (directMessages[a.id] || []).map((m) => `
+        <div style="padding:6px 8px;border-radius:6px;background:var(--surface-hover);font-size:12px">
+          <div style="color:var(--text-tertiary);font-size:11px;margin-bottom:2px">你直接发给 ${a.slug}：</div>
+          <div>${m}</div>
+        </div>`).join('');
+
+      drawerEl.innerHTML = `
+        <div class="sa-drawer__head">
+          <div class="sa-drawer__title-group">
+            <button type="button" class="de-icon-button de-icon-button--s" id="btn-drawer-back" aria-label="返回子任务列表">‹</button>
+            ${avatarHtml(a.avatar, true)}
+            <div style="min-width:0">
+              <div class="sa-drawer__name">${a.name} · ${a.slug}</div>
+              <div class="sa-drawer__sub">由 主 Agent 派出 · ${a.model} · ${a.tokens}</div>
+            </div>
+          </div>
+          <div style="display:inline-flex;align-items:center;gap:4px;flex:none">
+            ${canStop ? `<button type="button" class="de-button de-button--secondary de-button--s" data-stop-one="${a.id}">停止</button>` : ''}
+            <button type="button" class="de-icon-button de-icon-button--s" id="btn-close-drawer" aria-label="关闭面板">×</button>
+          </div>
+        </div>
+        <div class="sa-drawer__body">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <span class="sa-row__status" data-tone="${sm.tone}" style="font-size:12px">${sm.dot}${sm.label} · ${a.elapsed[currentScene]}</span>
+            <a href="#jump" class="de-file-link" data-jump="out/${a.outputFile}">${a.outputFile}</a>
+          </div>
+          <div>
+            <div class="sa-drawer__group-title"><span>1. 任务提示（Prompt）</span></div>
+            <div style="padding:7px 9px;border-radius:6px;background:var(--surface-editor);color:var(--text-secondary);font-size:12px">${a.prompt}</div>
+          </div>
+          <div>
+            <div class="sa-drawer__group-title"><span>2. 过程时间线（${a.tools.length} 步）</span></div>
+            <div style="display:flex;flex-direction:column;gap:2px">${toolsHtml}</div>
+          </div>
+          <div>
+            <div class="sa-drawer__group-title"><span>3. 产出与结果</span></div>
+            ${resultHtml}
+          </div>
+          ${extraMsgs}
+        </div>
+        <div class="sa-drawer__direct">
+          <div class="sa-drawer__direct-hint">消息直接发给 ${a.slug}，不经过主 Agent</div>
+          <div class="sa-drawer__direct-row">
+            <label class="de-input" style="flex:1"><input type="text" id="direct-input" placeholder="补充约束或追问 ${a.name}…"></label>
+            <button type="button" class="de-button de-button--secondary de-button--s" id="btn-direct-send">发送</button>
+          </div>
+        </div>`;
+    }
+  }
+
+  function renderAll() {
+    const c = getCounts();
+    renderHeaderAndSession(c);
+    renderL1Bar(c);
+    l1Bar.insertAdjacentHTML('afterbegin', '<span class="sa-pin sa-zone-tag">L1 · 常驻计数入口</span>');
+    renderFeed(c);
+    renderDrawer();
+    if (drawerOpen) drawerEl.insertAdjacentHTML('afterbegin', '<span class="sa-pin sa-zone-tag">L3 · 子任务侧面板</span>');
+    bindDynamicEvents();
+  }
+
+  function stopSingleAgent(id) {
+    runtimeOverride[id] = 'stopping';
+    renderAll();
+    showToast(`已向 ${AGENTS[id].slug} 发送停止指令，等待回执…`);
+    setTimeout(() => {
+      runtimeOverride[id] = 'stopped';
+      renderAll();
+      showToast(`${AGENTS[id].slug} 已停止（已有改动已保留，同级子任务继续）`);
+    }, 650);
+  }
+
+  function stopAllActive() {
+    const active = ['verifier', 'auditor', 'writer'].filter((id) => ['running', 'waiting'].includes(getAgentState(id)));
+    if (!active.length) return;
+    active.forEach((id) => { runtimeOverride[id] = 'stopping'; });
+    renderAll();
+    showToast('已发送「全部停止」，等待全部子任务回执…');
+    setTimeout(() => {
+      active.forEach((id) => { runtimeOverride[id] = 'stopped'; });
+      renderAll();
+      showToast('全部运行中子任务已停止（已写产物保留供审阅）');
+    }, 700);
+  }
+
+  function bindDynamicEvents() {
+    const orchBox = document.getElementById('orch-box');
+    if (orchBox) {
+      orchBox.addEventListener('toggle', () => {
+        orchExpanded = orchBox.open;
+      });
+    }
+
+    document.querySelectorAll('[data-open-detail]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        if (e.target.closest('button[data-stop-one]')) return;
+        if (orchBox) orchExpanded = orchBox.open;
+        selectedAgentId = el.dataset.openDetail;
+        drawerView = 'detail';
+        drawerOpen = true;
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll('[data-stop-one]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        stopSingleAgent(btn.dataset.stopOne);
+      });
+    });
+
+    document.querySelectorAll('[data-jump]').forEach((link) => {
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        showToast(`已在编辑器定位至 ${link.dataset.jump}`);
+      });
+    });
+
+    document.querySelectorAll('[data-queue-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        queuedText.textContent = btn.dataset.queueAction;
+        queuedBar.hidden = false;
+        showToast(`已加入执行队列：${btn.dataset.queueAction}`);
+      });
+    });
+
+    const l1Open = document.getElementById('l1-open-panel');
+    if (l1Open) l1Open.addEventListener('click', () => { drawerOpen = true; drawerView = 'list'; renderAll(); });
+
+    const l1StopAll = document.getElementById('l1-stop-all');
+    if (l1StopAll) l1StopAll.addEventListener('click', stopAllActive);
+
+    const l1Locate = document.getElementById('l1-locate-approval');
+    if (l1Locate) l1Locate.addEventListener('click', () => {
+      const box = document.getElementById('inline-approval');
+      if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    const l1Retry = document.getElementById('l1-retry-failed');
+    if (l1Retry) l1Retry.addEventListener('click', () => switchScene('completed', '已单独重试 spec-writer 并汇总全部结论'));
+
+    const allowBtn = document.getElementById('btn-allow-approval');
+    if (allowBtn) allowBtn.addEventListener('click', () => switchScene('completed', '已授权 asset-auditor 执行转码与清理，3 路任务全部完成'));
+
+    const denyBtn = document.getElementById('btn-deny-approval');
+    if (denyBtn) denyBtn.addEventListener('click', () => switchScene('completed', '已拒绝写入，asset-auditor 仅保留审计清单并完成汇总'));
+
+    const resumeBtn = document.getElementById('btn-resume-parent');
+    if (resumeBtn) resumeBtn.addEventListener('click', () => switchScene('running', '已恢复主 Agent，继续等待后台 2 个子任务汇合'));
+
+    const inlineRetry = document.getElementById('btn-inline-retry');
+    if (inlineRetry) inlineRetry.addEventListener('click', () => switchScene('completed', 'spec-writer 重试成功，已合并结构化结论'));
+
+    const drawerRetry = document.getElementById('drawer-retry-one');
+    if (drawerRetry) drawerRetry.addEventListener('click', () => switchScene('completed', 'spec-writer 重试成功'));
+
+    const toggleCode = document.getElementById('btn-toggle-code');
+    if (toggleCode) toggleCode.addEventListener('click', () => {
+      codeExpanded = !codeExpanded;
+      const card = document.getElementById('spec-code-card');
+      if (card) card.dataset.expanded = String(codeExpanded);
+      toggleCode.textContent = codeExpanded ? '收起至默认 5 行' : '展开全部 10 行（上限 10 行）';
+    });
+
+    const closeDrawer = document.getElementById('btn-close-drawer');
+    if (closeDrawer) closeDrawer.addEventListener('click', () => { drawerOpen = false; renderAll(); });
+
+    const backDrawer = document.getElementById('btn-drawer-back');
+    if (backDrawer) backDrawer.addEventListener('click', () => { drawerView = 'list'; renderAll(); });
+
+    const directSend = document.getElementById('btn-direct-send');
+    if (directSend) directSend.addEventListener('click', () => {
+      const inp = document.getElementById('direct-input');
+      const v = inp && inp.value.trim();
+      if (!v) return;
+      directMessages[selectedAgentId].push(v);
+      renderAll();
+      showToast(`已直接发送给 ${AGENTS[selectedAgentId].slug}（不经过主 Agent）`);
+    });
+
+    const copyBtn = document.getElementById('btn-copy-reply');
+    if (copyBtn) copyBtn.addEventListener('click', () => showToast('已复制结构化 Markdown 汇总'));
+
+    const regenBtn = document.getElementById('btn-regen-reply');
+    if (regenBtn) regenBtn.addEventListener('click', () => switchScene('running', '已重新派发 3 路子任务并行执行'));
+  }
+
+  function switchScene(scene, msg) {
+    currentScene = scene;
+    runtimeOverride = {};
+    orchExpanded = null;
+    drawerView = 'list';
+    document.querySelectorAll('#state-tabs [data-scene]').forEach((b) => {
+      b.setAttribute('aria-selected', String(b.dataset.scene === scene));
+    });
+    renderAll();
+    feedScroll.scrollTop = 0;
+    if (msg) showToast(msg);
+  }
+
+  document.querySelectorAll('#state-tabs [data-scene]').forEach((btn) => {
+    btn.addEventListener('click', () => switchScene(btn.dataset.scene));
+  });
+
+  // 双系统与主题切换
+  const stageEl = document.getElementById('ide-stage');
+  const controlGroups = [
+    stageEl,
+    document.getElementById('state-tabs'),
+    document.getElementById('sys-tabs'),
+    document.getElementById('theme-tabs')
+  ];
+  document.querySelectorAll('#sys-tabs [data-set-system]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sys = btn.dataset.setSystem;
+      controlGroups.forEach((el) => el.setAttribute('data-system', sys));
+      document.querySelectorAll('#sys-tabs [data-set-system]').forEach((b) => {
+        b.setAttribute('aria-selected', String(b === btn));
+      });
+      if (sys === 'harmony' && stageEl.getAttribute('data-theme') === 'light-contrast') setTheme('light');
+    });
+  });
+
+  function setTheme(theme) {
+    const actualTheme = (stageEl.getAttribute('data-system') === 'harmony' && theme === 'light-contrast') ? 'light' : theme;
+    controlGroups.forEach((el) => el.setAttribute('data-theme', actualTheme));
+    document.documentElement.setAttribute('data-theme', actualTheme === 'dark' ? 'dark' : 'light');
+    document.querySelectorAll('#theme-tabs [data-set-theme]').forEach((b) => {
+      b.setAttribute('aria-selected', String(b.dataset.setTheme === actualTheme));
+    });
+  }
+  document.querySelectorAll('#theme-tabs [data-set-theme]').forEach((btn) => {
+    btn.addEventListener('click', () => setTheme(btn.dataset.setTheme));
+  });
+
+  document.getElementById('btn-toggle-drawer').addEventListener('click', () => {
+    drawerOpen = !drawerOpen;
+    renderAll();
+  });
+
+  feedScroll.addEventListener('scroll', () => {
+    const dist = feedScroll.scrollHeight - feedScroll.scrollTop - feedScroll.clientHeight;
+    scrollBtnWrap.hidden = dist < 60;
+  });
+  document.getElementById('btn-scroll-bottom').addEventListener('click', () => {
+    feedScroll.scrollTop = feedScroll.scrollHeight;
+  });
+
+  document.getElementById('btn-send').addEventListener('click', () => {
+    const inp = document.getElementById('composer-input');
+    const v = inp.value.trim();
+    if (!v) { showToast('请输入指令，或切换上方 5 个子任务场景体验'); return; }
+    queuedText.textContent = v;
+    queuedBar.hidden = false;
+    inp.value = '';
+    showToast('已加入下一轮指令队列');
+  });
+  document.getElementById('btn-cancel-queue').addEventListener('click', () => {
+    queuedBar.hidden = true;
+  });
+  document.getElementById('btn-new-conv').addEventListener('click', () => {
+    showToast('全列表仅保留 1 个置顶空会话（Session 唯一性规范）');
+  });
+
+  // 区域标注开关与交互式高亮定位（L1 / L2 / L3 / S）
+  let annotateOn = false;
+  function syncAnnotate() {
+    stageEl.setAttribute('data-annotate', String(annotateOn));
+    const topBtn = document.getElementById('btn-toggle-annotate');
+    const specBtn = document.getElementById('btn-spec-annotate');
+    if (topBtn) {
+      topBtn.setAttribute('aria-pressed', String(annotateOn));
+      topBtn.textContent = annotateOn ? '隐藏区域标注 (L1/L2/L3)' : '显示区域标注 (L1/L2/L3)';
+    }
+    if (specBtn) {
+      specBtn.textContent = annotateOn ? '关闭上方区域高亮' : '在上方界面高亮 L1 / L2 / L3 区域';
+    }
+  }
+  document.getElementById('btn-toggle-annotate').addEventListener('click', () => {
+    annotateOn = !annotateOn;
+    syncAnnotate();
+  });
+  document.getElementById('btn-spec-annotate').addEventListener('click', () => {
+    annotateOn = !annotateOn;
+    syncAnnotate();
+    if (annotateOn) stageEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  document.querySelectorAll('[data-highlight-zone]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const zid = btn.dataset.highlightZone;
+      if (zid === 'sa-drawer' && !drawerOpen) { drawerOpen = true; renderAll(); }
+      annotateOn = true;
+      syncAnnotate();
+      stageEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const target = document.getElementById(zid);
+      if (target) {
+        target.setAttribute('data-flash', 'true');
+        setTimeout(() => target.removeAttribute('data-flash'), 1600);
+      }
+    });
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

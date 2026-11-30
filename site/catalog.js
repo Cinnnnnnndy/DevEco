@@ -300,6 +300,16 @@ window.DEVECO_CATALOG = {
       note: '不是创新方向 deck 里的假设点，是对着已有真机报告 / 已知问题提出的具体版本需求，直接对应一次迭代能排的活。',
       items: [
         {
+          title: '子 Agent 并行协作与 AI 结构化输出', subtitle: 'Subagent Orchestration & Structured AI Output · DevEco Code',
+          desc: '基于 DevEco 设计系统（#agent-orchestration）与 Codex / Claude 简洁中性范式，按 L1 计数入口 / L2 对话流行 / L3 侧面板三层重构子 Agent 展示，覆盖 5 场景 × 6 状态与停止边界，并将 AI 正文优化为无卡片轻量化结构排版，附区域标注与交互说明。',
+          view: 'ready', date: '2026-11-30', href: 'demos/34-subagent-chat/standalone-new.html',
+          links: [
+            { label: '源文件', href: 'demos/34-subagent-chat/index.html' },
+            { label: '竞品调研依据', href: 'analysis/multi-agent-lifecycle/index.html' },
+          ],
+          tags: ['子 Agent', '结构化输出', 'DevEco Code'], note: '对照现有子 Agent 对话界面优化，附完整交互说明', thumb: { type: 'image', src: 'site/thumbs/34-subagent-chat.jpg' },
+        },
+        {
           title: '冷启动分析报告：总览下钻，打分 + 时延瀑布 + 根因', subtitle: 'Cold Start Report · Overview to Root Cause',
           desc: '报告由 Agent 生成，结论先行，每条根因标证据或推断；点「让 Agent 修」出补丁，停下等你确认装机，在 Mate 70 Pro 上冷启动 5 次复测，分数和瀑布回填；别的 Agent 在修的项只读。',
           view: 'ready', date: '2026-09-18', href: 'demos/22-coldstart-report/index.html',
