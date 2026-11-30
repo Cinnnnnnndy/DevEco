@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>端侧模型调试：对标 Apple Core AI Debugger 的研究与设计方向</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f5f6f8; --paper:#ffffff; --ink:#15171a; --ink2:#4a4f57; --ink3:#7a808a; --line:#e3e5e9; --line2:#eef0f3;
+  --accent:#3574f0; --accent-bg:#edf3ff;
+  --ok:#1f8a4c; --ok-bg:#e6f5ec; --warn:#b76e00; --warn-bg:#fdf1e3; --bad:#c7000b; --bad-bg:#fdecec; --mute-bg:#eef0f3;
+  --pur:#7a4fd6; --pur-bg:#f1ecfc;
+  --shadow:0 1px 2px rgba(16,24,40,.06),0 4px 16px rgba(16,24,40,.06);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
+.wrap{max-width:1360px;margin:0 auto;padding:40px 32px 80px}
+.report-header{padding-bottom:24px;border-bottom:1px solid var(--line)}
+.crumb{font-size:12.5px;color:var(--ink3);margin-bottom:6px}
+.eyebrow{font-size:12px;letter-spacing:.08em;color:var(--ink3)}
+h1{font-size:30px;line-height:1.3;margin:6px 0 12px}
+.lede{color:var(--ink2);max-width:84ch;margin:0}
+.status{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 0}
+.report-layout{display:grid;grid-template-columns:200px minmax(0,1fr);gap:32px;align-items:start;margin-top:32px}
+.report-body{min-width:0;max-width:1000px}
+.report-body>section{margin-bottom:40px}
+.sidebar{position:sticky;top:24px;max-height:calc(100dvh - 48px);overflow-y:auto}
+.sd-title{font-size:12px;font-weight:600;letter-spacing:.07em;color:var(--ink3);padding:0 12px;margin-bottom:14px}
+.sd-group{font-size:11.5px;color:var(--ink3);padding:10px 12px 2px}
+nav.toc{display:flex;flex-direction:column;gap:2px}
+nav.toc a{display:flex;align-items:center;gap:10px;min-height:34px;font-size:13px;line-height:1.45;border-radius:999px;padding:6px 12px;color:var(--ink2)}
+nav.toc a:hover{background:var(--line2);color:var(--ink);text-decoration:none}
+nav.toc a[aria-current="location"]{background:var(--ink);color:var(--paper);font-weight:600}
+.toc-num{font-size:11px;font-variant-numeric:tabular-nums;opacity:.65;min-width:18px}
+.sidebar-note{font-size:12px;color:var(--ink3);padding:0 12px;margin-top:18px;line-height:1.9}
+.zone{display:flex;align-items:baseline;gap:12px;margin:8px 0 14px;padding:8px 0;border-bottom:1px solid var(--line)}
+.zone b{font-size:13px;letter-spacing:.06em}
+.zone span{font-size:12.5px;color:var(--ink3)}
+h2{font-size:21px;margin:48px 0 12px;scroll-margin-top:16px}
+h2 small{font-size:13px;font-weight:400;color:var(--ink3);margin-left:8px}
+h3{font-size:16px;margin:24px 0 10px}
+p{margin:8px 0}
+ul,ol{margin:6px 0 10px;padding-left:20px} li{margin:5px 0}
+b{font-weight:600;color:var(--ink)}
+code{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;background:var(--line2);padding:1px 5px;border-radius:4px}
+pre{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow:auto;font:12.5px/1.7 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;color:var(--ink2);box-shadow:var(--shadow)}
+pre code{background:none;padding:0}
+.note{font-size:12.5px;color:var(--ink3);margin-top:8px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow)}
+.card h4{margin:0 0 6px;font-size:15px}
+.card .k{font-size:12px;color:var(--ink3);margin-bottom:2px}
+.card p{margin:4px 0;font-size:13.5px;color:var(--ink2)}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.tw{background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:auto;box-shadow:var(--shadow);margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:13px;min-width:720px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line2)}
+thead th{font-size:12px;color:var(--ink3);background:var(--line2);font-weight:600}
+tbody th{font-weight:600;width:150px}
+tr:last-child td,tr:last-child th{border-bottom:none}
+.pill{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:0 9px;line-height:20px;white-space:nowrap;margin:1px 2px 1px 0}
+.p-blue{background:var(--accent-bg);color:var(--accent)} .p-green{background:var(--ok-bg);color:var(--ok)} .p-pur{background:var(--pur-bg);color:var(--pur)} .p-mute{background:var(--mute-bg);color:var(--ink3)} .p-warn{background:var(--warn-bg);color:var(--warn)} .p-bad{background:var(--bad-bg);color:var(--bad)}
+.ev{display:inline-block;font-size:11px;font-weight:600;border-radius:4px;padding:0 5px;line-height:17px;margin-left:4px;vertical-align:1px;white-space:nowrap}
+.ev.o{background:var(--ok-bg);color:var(--ok)} .ev.t{background:var(--accent-bg);color:var(--accent)} .ev.m{background:var(--pur-bg);color:var(--pur)} .ev.s{background:var(--warn-bg);color:var(--warn)} .ev.i{background:var(--mute-bg);color:var(--ink3)}
+.conclusion{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px 20px;box-shadow:var(--shadow);font-size:16px;line-height:1.85}
+.conclusion .k{font-size:12px;color:var(--ink3);display:block;margin-bottom:2px}
+.chat{background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px 0}
+.chat .m{display:grid;grid-template-columns:150px 1fr;gap:12px;padding:6px 18px;font-size:13.5px}
+.chat .m .who{color:var(--ink3);font-size:12.5px;white-space:nowrap}
+.chat .m .who b{color:var(--ink2);font-weight:600}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:10px 0}
+.flow div{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.6;color:var(--ink2)}
+.flow b{display:block;font-size:13.5px;color:var(--ink)}
+.layer{display:grid;grid-template-columns:120px 1fr;gap:16px;padding:16px 18px;background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);margin:12px 0}
+.layer .tag{font-size:12px;color:var(--ink3)}
+.layer .tag b{display:block;font-size:22px;line-height:1.2;color:var(--ink)}
+.layer h4{margin:0 0 4px;font-size:16px}
+.layer dl{display:grid;grid-template-columns:108px 1fr;gap:4px 12px;margin:8px 0 0;font-size:13.5px}
+.layer dt{color:var(--ink3)} .layer dd{margin:0;color:var(--ink2)}
+.demo-link{display:flex;align-items:center;justify-content:space-between;gap:16px;background:var(--ink);color:var(--paper);border-radius:14px;padding:16px 20px;margin:12px 0}
+.demo-link b{color:var(--paper);font-size:16px}
+.demo-link span{font-size:13px;opacity:.75}
+.demo-link a{background:var(--paper);color:var(--ink);border-radius:999px;padding:6px 14px;font-weight:600;white-space:nowrap}
+.qa{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:10px 0;box-shadow:var(--shadow)}
+.qa .q{font-weight:600}
+.qa .a{color:var(--ink2);font-size:13.5px;margin-top:4px}
+.refs ol{font-size:12.5px;color:var(--ink2)}
+/* 导图：沿用 swimlane 的连线与泳道标签风格（纯 CSS，无脚本） */
+.mm{display:grid;grid-template-columns:200px 40px minmax(0,1fr);gap:0;align-items:stretch;margin:14px 0 22px;background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:18px}
+.mm-root{display:flex;flex-direction:column;justify-content:center;background:var(--ink);color:var(--paper);border-radius:12px;padding:16px;font-size:14px;line-height:1.6}
+.mm-root b{color:var(--paper);font-size:16px}
+.mm-spine{position:relative}
+.mm-spine::before{content:"";position:absolute;left:50%;top:14%;bottom:14%;border-left:1.5px solid var(--line)}
+.mm-spine i{position:absolute;left:0;right:0;height:0;border-top:1.5px solid var(--line)}
+.mm-branches{display:flex;flex-direction:column;gap:10px}
+.mm-branch{display:grid;grid-template-columns:110px 1fr;gap:12px;align-items:stretch;background:var(--paper);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:10px 12px}
+.mm-branch.l2{border-left-color:var(--pur)}
+.mm-branch.l3{border-left-color:var(--ok)}
+.mm-branch .lab{font-size:12px;color:var(--ink3)}
+.mm-branch .lab b{display:block;font-size:14px;color:var(--ink)}
+.mm-branch ul{margin:0;padding-left:18px;font-size:13px;color:var(--ink2)}
+.mm-branch li{margin:2px 0}
+@media (max-width:760px){.mm{grid-template-columns:1fr;gap:10px}.mm-spine{display:none}.mm-branch{grid-template-columns:1fr}}
+@media (max-width:1000px){.report-layout{grid-template-columns:minmax(0,1fr)}.sidebar{position:static;max-height:none}.flow{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:760px){.wrap{padding:24px 16px 60px}.grid3,.grid2{grid-template-columns:1fr}.layer{grid-template-columns:1fr}.chat .m{grid-template-columns:1fr;gap:0}}
+@media print{body{background:#fff}.sidebar{display:none}.report-layout{display:block}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="report-header">
+  <div class="crumb"><a href="../../index.html">启动页</a> / 端侧模型调试 · 研究与设计方向</div>
+  <div class="eyebrow">竞品研究 + 设计方向 · 2026-11-25 起 · 11-30 并入 DevEco Code / 小艺 findings · 王欣迪（与昱程共同推进）</div>
+  <h1>端侧模型调试：对标 Apple Core AI Debugger，以应用能力为对象</h1>
+  <p class="lede">闫浩 11-25 提出：参考 Apple Core AI Debugger，为鸿蒙 IDE 设计一个新特性，并考虑能否屏蔽 IDE 底座、面向 Agent 使用，备着给毛总呈现。本文先记录任务来源，再拆解 Apple 的做法和鸿蒙现状，最后给出三层设计方向和配套 demo。比对粒度对齐 Apple：按<strong>算子</strong>做，模块只做归组。</p>
+  <div class="status"><span class="pill p-blue">竞品研究</span><span class="pill p-pur">设计方向</span><span class="pill p-green">配套 demo · 鸿蒙 HDesign 2.0</span><span class="pill p-mute">待与昱程对齐</span></div>
+</header>
+
+<div class="report-layout">
+<aside class="sidebar" aria-label="阅读导航">
+  <div class="sd-title">阅读导航</div>
+  <nav class="toc">
+    <div class="sd-group">任务来源</div>
+    <a href="#brief"><span class="toc-num">01</span><span>闫浩的要求</span></a>
+    <div class="sd-group">研究</div>
+    <a href="#tldr"><span class="toc-num">02</span><span>结论先行</span></a>
+    <a href="#apple"><span class="toc-num">03</span><span>Apple 怎么做</span></a>
+    <a href="#others"><span class="toc-num">04</span><span>其他厂商</span></a>
+    <a href="#harmony"><span class="toc-num">05</span><span>鸿蒙现状与缺口</span></a>
+    <a href="#users"><span class="toc-num">06</span><span>用户证据</span></a>
+    <div class="sd-group">设计</div>
+    <a href="#design"><span class="toc-num">07</span><span>三层设计方向</span></a>
+    <a href="#relation"><span class="toc-num">07b</span><span>与 DevEco Code / 规划</span></a>
+    <a href="#demo"><span class="toc-num">09</span><span>Demo 说明</span></a>
+    <a href="#open"><span class="toc-num">12</span><span>待确认</span></a>
+    <a href="#refs"><span class="toc-num">13</span><span>来源</span></a>
+  </nav>
+  <p class="sidebar-note">证据标注<br><span class="ev o">原文</span> 读过一手文档<br><span class="ev t">标题级</span> 官方公告或目录<br><span class="ev m">多源</span> 多个第三方一致<br><span class="ev s">单一来源</span> 仅一个第三方<br><span class="ev i">推断</span> 搜索未找到或推理</p>
+</aside>
+
+<main class="report-body">
+<div class="zone"><b>第一部分　任务来源</b><span>只记录 11-25 的对话，不加分析</span></div>
+
+<section>
+<h2 id="brief">01　闫浩的要求<small>2026-11-25 11:30–11:36 · WeLink 对话</small></h2>
+<div class="chat">
+  <div class="m"><span class="who"><b>闫浩</b> 11:30</span><span>欣迪，你和昱程做一个面向鸿蒙 IDE 的新特性设计吧。</span></div>
+  <div class="m"><span class="who"><b>闫浩</b> 11:31</span><span>https://developer.apple.com/core-ai-debugger/ ，研究一下这个。这个我汇报的时候给毛总讲了，昱程知道大概思路。</span></div>
+  <div class="m"><span class="who"><b>闫浩</b> 11:32</span><span>我看你们规划没有这个方向。做出来备着，到时候给毛总呈现下。看有没有可能屏蔽掉 IDE 底座，也面向 Agent 的使用方式。</span></div>
+  <div class="m"><span class="who"><b>闫浩</b> 11:33</span><span>本质就是未来手机系统就是 AI，底层就是模型。</span></div>
+  <div class="m"><span class="who"><b>王欣迪</b> 11:34</span><span>（转发）会议纪要-I02-鱼非-阿里千问办公.md：昨天访谈用户的纪要，昱程也可以看一下。</span></div>
+  <div class="m"><span class="who"><b>闫浩</b> 11:35</span><span>我们的 ArkTS 和 ArkUI 也需要介入以应用能力为对象的端侧模型的调试调优。</span></div>
+  <div class="m"><span class="who"><b>闫浩</b> 11:36</span><span>对标 Swift 和他这个 Core AI。</span></div>
+</div>
+<h3>从对话里拆出的四个要求</h3>
+<div class="tw"><table>
+<thead><tr><th>要求</th><th>原话</th><th>本文对应</th></tr></thead>
+<tbody>
+<tr><th>补一个规划里没有的方向</th><td>“我看你们规划没有这个方向”“做出来备着”</td><td>07 三层设计方向，10 落地节奏</td></tr>
+<tr><th>对标 Swift + Core AI</th><td>“对标 swift 和他这个 core AI”</td><td>03 Apple 怎么做，07 第一层</td></tr>
+<tr><th>以应用能力为对象，ArkTS / ArkUI 介入</th><td>“arkTS 和 arkUI 也需要介入以应用能力为对象的端侧模型的调试调优”</td><td>07 第二层（本方案的差异点）</td></tr>
+<tr><th>屏蔽 IDE 底座，面向 Agent</th><td>“看有没有可能屏蔽掉 ide 底座，也面向 agent 的使用方式”</td><td>07 第三层，08 接口草案</td></tr>
+</tbody></table></div>
+<p class="note">另：对话中还有一条 ChatGPT 分享链接（chatgpt.com/share/6b06aa59…），本次抓取失败，内容未纳入。请昱程或闫浩补充其中的思路。</p>
+</section>
+
+<div class="zone"><b>第二部分　研究</b><span>学习笔记式：场景、Apple 做法、其他厂商、鸿蒙缺口、用户证据</span></div>
+
+<section>
+<h2 id="tldr">02　结论先行<small>学习笔记式研究 · 2026-11-25 至 11-27</small></h2>
+<div class="conclusion"><span class="k">一句话</span>Apple 把端侧模型调试做成了「运行仪表 → 独立 Debugger → Instruments」的完整链路，调试对象是模型文件、比对粒度是<strong>算子</strong>，且只有 GUI；鸿蒙的零件都在，却都是命令行，断在「看不到每一层（算子）」和「看不到意图调用」两处。研究的结论是：值得把调试对象从模型文件换成应用能力，第一层仍按算子比对，并以 CLI / MCP 先行。</div>
+
+<h3>用语约定</h3>
+<div class="tw"><table>
+<thead><tr><th>本篇用语</th><th>指什么</th><th>易混点</th></tr></thead>
+<tbody>
+<tr><th>模型调试对象</th><td>Apple 的调试对象：一个 <code>.aimodel</code> 文件，里面的算子和模块</td><td>不是应用，也不是一次能力调用</td></tr>
+<tr><th>算子 / 同步点</th><td>比对的基本单位：每个算子与参考侧配对成一个 sync point，带一个相似度分数；模块只做归组</td><td>不要把「按模块看」理解成「按模块比对」</td></tr>
+<tr><th>能力</th><td>应用对外提供的一项功能，如「票据识别」「记一笔」（本篇的概念，Apple 文档没有这个词）</td><td>一项能力可能含多个模型，也可能完全不用模型</td></tr>
+<tr><th>参考运行</th><td>PyTorch 原模型导出的逐算子中间值，作为比对的基准</td><td>参考运行只说明转换前后输出是否一致，不说明任务是否正确</td></tr>
+<tr><th>系统智能体调用</th><td>小艺等系统智能体理解用户话术后，调用应用声明的意图</td><td>模型在系统侧，开发者拿不到模型文件；意图匹配用哪个模型未公开</td></tr>
+</tbody></table></div>
+
+<h3>这份研究要回答的三个问题</h3>
+<ol>
+<li><b>Apple 做到了什么。</b>工具分几件、怎么分工、比对的逻辑是什么（第 03 节）。</li>
+<li><b>别人在哪里，鸿蒙缺什么。</b>其他厂商的做法，以及鸿蒙现有零件在哪里断开（第 04、05 节）。</li>
+<li><b>谁会用，为什么要以 Agent 形态交付。</b>用户证据（第 06 节）。</li>
+</ol>
+
+<h3>为什么值得做（Why）</h3>
+<div class="tw"><table>
+<thead><tr><th>视角</th><th>判断</th><th>依据 / 缺口</th></tr></thead>
+<tbody>
+<tr><th>平台竞争</th><td>Apple 已把「Swift + Core AI + Xcode + Debugger」做成闭环，端侧 AI 开发体验成为平台卖点；鸿蒙只有命令行零件，差距会随端侧模型普及而拉大</td><td>03、05 节 <span class="ev o">原文</span></td></tr>
+<tr><th>系统即 AI</th><td>小艺 / HMAF 调用应用意图的成功率，取决于每个应用的意图描述和参数写得好不好；开发者今天看不到也调不了，这是生态整体体验的短板</td><td>05 节 <span class="ev i">推断</span>；【缺失：意图调用成功率现状数据】</td></tr>
+<tr><th>开发者</th><td>头部团队已不开 IDE、交给 Agent、只看门禁；模型调试如果只有 GUI，他们用不上</td><td>06 节 I02 访谈</td></tr>
+<tr><th>规模</th><td>【缺失：上架应用中使用 MindSpore Lite / CANN 的数量与头部名单】需要生态团队补数，决定场景大小</td><td>待补</td></tr>
+</tbody></table></div>
+
+<h3>设计特征（三个词）</h3>
+<div class="grid3">
+  <div class="card"><div class="k">特征一</div><h4>能力为单位</h4><p>调试的是「票据识别」「记一笔」这样的应用能力，模型只是链路中的一段。</p></div>
+  <div class="card"><div class="k">特征二</div><h4>算子直达</h4><p>真机上用户改过的那一次结果，带着输入一键进入逐算子比对；推理泳道可展开到算子耗时与计算单元。</p></div>
+  <div class="card"><div class="k">特征三</div><h4>Agent 原生</h4><p>先有 CLI / MCP 和报告，后有 GUI；人看结论卡，Agent 跑长任务，流水线做门禁。</p></div>
+</div>
+
+<h3>效果怎么衡量（建议指标，待基线）</h3>
+<div class="tw"><table>
+<thead><tr><th>指标</th><th>今天</th><th>目标方向</th></tr></thead>
+<tbody>
+<tr><td>从「用户反馈识别错」到「定位到出错的算子或代码段」的耗时</td><td>【缺失：基线】靠命令行 dump + 手工比对</td><td>一次点击进入算子级比对，分钟级</td></tr>
+<tr><td>一次量化 / 换模型的验证轮次与人工投入</td><td>【缺失：基线】</td><td>Agent 夜间自动完成多方案比对，人只做一次决策</td></tr>
+<tr><td>应用意图被系统智能体调用时的参数抽取准确率</td><td>【缺失：基线】</td><td>开发者可回放验证，作为上架前自检项</td></tr>
+</tbody></table></div>
+
+<h3>常见误解</h3>
+<p>❌ <b>有了 Apple 的 debug gauge，鸿蒙就不需要做。</b><br>✅ gauge 只记录推理事件；它看不到事件前后的前后处理，也看不到系统智能体调用应用意图的过程。</p>
+<p>❌ <b>Agent 原生就是不要 IDE。</b><br>✅ IDE 仍是深挖和查看的入口；变化在于能力先通过 CLI / MCP 开放，IDE 读同一份报告，不重复实现。</p>
+</section>
+
+<section>
+<h2 id="apple">03　Apple 的做法：工具分三件，比对按算子做<small>Core AI · WWDC26 · 产品页与开发文档</small></h2>
+<p><b>背景。</b>Core AI 是 Apple 在 WWDC26（2026-06）发布的端侧推理框架，接替 Core ML 承担神经网络部分，Core ML 保留给树模型、表格模型等。Swift API 以 <code>AIModel</code> / <code>InferenceFunction</code> / <code>NDArray</code> 为核心，模型在设备上按硬件自动「specialize」，也可以用 <code>coreai-build</code> 提前编译；PyTorch 模型用 <code>coreai-torch</code> 转成 <code>.aimodel</code>。<span class="ev t">标题级</span></p>
+
+<h3>三件工具怎么分工</h3>
+<div class="tw"><table>
+<thead><tr><th>工具</th><th>在哪</th><th>做什么</th><th>关键细节</th></tr></thead>
+<tbody>
+<tr><th>Core AI Debugger</th><td>独立 macOS 应用</td><td>直接打开 <code>.aimodel</code>：看算子图和模块层级、回溯到 PyTorch 源码、在连接的设备上 specialize 并执行、查看每个算子的中间值、与参考运行比对</td><td>界面分 Navigator / Structure Viewer / Source Viewer / Inspector 四区 <span class="ev o">原文</span></td></tr>
+<tr><th>Core AI debug gauge</th><td>Xcode 调试导航</td><td>App 运行时实时记录 Load / Specialization / Inference 事件，显示中位耗时、高低值和事件表</td><td>某次推理结果不对时，可以在事件行上「Open in Core AI Debugger」，或把这次的输入张量导出成 <code>.npy/.npz</code>。官方说这是进入实时 Debugger 会话的<b>唯一入口</b> <span class="ev o">原文</span></td></tr>
+<tr><th>Core AI instrument</th><td>Instruments 模板</td><td>CPU / GPU / Neural Engine 上的执行时序，看模型跑在哪个计算单元、是否重复加载、specialize 是否在预期时机</td><td>可以从 gauge 一键「Profile in Instruments」 <span class="ev o">原文</span></td></tr>
+</tbody></table></div>
+<p><b>关系。</b>仪表是入口，回答「这次运行里哪次结果不对」；Debugger 回答「模型哪一层开始偏离」；Instruments 回答「跑在哪、快不快」。典型链路是：用户反馈 → 仪表找到那次推理 → 带输入张量进 Debugger 定位 → 改完用 Instruments 确认速度没退化。</p>
+
+<h3>参考比对是怎么工作的</h3>
+<div class="flow">
+  <div><b>1 准备参考</b>用 <code>save_intermediates</code> 把 PyTorch 原模型逐算子的中间值存成 <code>.aimodelintermediates</code></div>
+  <div><b>2 配置 A / B</b>A 选设备、函数、计算单元和输入；B 选参考文件，或另一台设备、另一计算单元</div>
+  <div><b>3 找同步点</b>自动把 Core AI 算子与 PyTorch 算子配对，每对是一个 sync point</div>
+  <div><b>4 打分着色</b>PSNR（默认）、MAE、MSE、Max Abs、Mean Relative 五种指标，按指标自动绿 / 黄 / 红</div>
+  <div><b>5 定位</b>按相似度排序找最差的；Inspector 显示 A、B 和差值热力图；Source Viewer 定位到 PyTorch 模块</div>
+</div>
+<p class="note">来源：Validating inference correctness against a reference run <span class="ev o">原文</span>。第 1 步的 <code>save_intermediates</code> 和第 3–5 步的细节，截图和页面都没有完整展示，按原文记录。</p>
+
+<h3>值得学的六个设计点</h3>
+<ol>
+<li><b>运行现场和离线分析打通。</b>gauge 抓到的一次错误推理，可以带着输入张量直接进 Debugger。这是从「App 出错」到「模型哪层出错」的桥。</li>
+<li><b>同步点 + 指标感知的着色。</b>绿色永远表示好，不管选的是 PSNR 还是误差类指标，用户不用记方向。</li>
+<li><b>按模块聚类看误差。</b>官方建议：低分同步点集中在同一模块，就说明问题在那里，修改目标很明确。</li>
+<li><b>回到写模型的代码。</b>导出时嵌入 debug metadata，算子能对应到 Python 源码行。</li>
+<li><b>诚实说明边界。</b>文档明确写：比对只能说明转换或优化有没有改变输出，任务质量要用 Evaluations 框架在自己的数据上评。</li>
+<li><b>开销可控。</b>「Include Model Debug Information」只作用于 Run，不影响归档发布；并提示它会增加 specialize 开销。</li>
+</ol>
+
+<h3>界面、分析粒度与使用场景（学习笔记 01 摘要）</h3>
+<p class="note">依据：产品页原文（developer.apple.com/core-ai-debugger，已抓取）与用户提供的两张应用截图。完整版见 <code>core-ai-debugger-学习笔记01-调试器界面与分析逻辑.md</code>。</p>
+<div class="tw"><table>
+<thead><tr><th>维度</th><th>Apple 怎么做</th><th>证据</th></tr></thead>
+<tbody>
+<tr><th>分析粒度</th><td>四层，粗到细：模型 → 模块（左侧 Group by Module，带源码行号）→ 算子（比对的基本单位，每个算子一个相似度分数）→ 张量（Inspector 的 Inputs / Outputs，比对里的 Slice）。<b>比对按算子做，模块只做归组。</b></td><td><span class="ev o">原文 + 截图</span></td></tr>
+<tr><th>分析逻辑</th><td>参考运行导出逐算子中间值 → 加载 A（设备）和 B（参考）→ 自动配对成同步点 → 算相似度（页面明确写 PSNR，截图下拉框可切换多种指标）→ 列表逐个显示算子和分数 → 选中后在计算图、源码和张量之间跳转。</td><td><span class="ev o">原文 + 截图</span></td></tr>
+<tr><th>布局</th><td>左：算子列表（A / ⇆ / B 三种模式、指标下拉、列表）；中上：计算图，选中的算子高亮；中下：源码，带行号，每行右侧标该行的 dB；右：Inspector（算子属性、Inputs / Outputs、张量预览）。比对面板里 A、|A−B|、B 三行并排，可切 Table / Image / Split。</td><td><span class="ev o">截图</span></td></tr>
+<tr><th>列表排序</th><td>截图里的列表是<b>执行顺序</b>，Similarity 列没有排序；能否按分数排序，页面没有写。</td><td><span class="ev o">截图</span>，排序能力 <span class="ev i">未确认</span></td></tr>
+<tr><th>使用场景</th><td>① 转换或量化后结果不对，找出哪一层开始偏离；② 看懂 PyTorch 导入的模型结构，并回到源码；③ 在配对设备上 specialize 并运行，检查中间输出；④ 怀疑某个张量的局部有问题，用 Slice 逐元素看。</td><td>①②③ <span class="ev o">产品页原文</span>；④ <span class="ev t">截图推断</span></td></tr>
+<tr><th>边界</th><td>相似度分数是「hints」，只能指示哪里偏得更多；颜色阈值和配对规则页面没有公开。Demo 里的 PSNR 35 / 25 dB 阈值是我们的假设，不是 Apple 的规则。</td><td><span class="ev o">产品页原文</span>；阈值 <span class="ev i">未公开</span></td></tr>
+<tr><th>要求</th><td>Beta，需要 macOS 27 或以上查看 Core AI 模型；配对设备也需 iOS / iPadOS / macOS 27 或以上。</td><td><span class="ev o">产品页原文</span></td></tr>
+</tbody></table></div>
+<p><b>对我们的启示。</b>Apple 的粒度是「算子 + 模块归组 + 源码行」，我们的第一层应保持同样的粒度；第二层在此之上加「能力链路」，把算子往上接到 ArkUI、ArkTS 和意图。</p>
+
+<h3>Apple 还没做的</h3>
+<p>我们没有找到 Core AI Debugger 的 CLI、MCP 或 agent skill，它目前是纯 GUI 应用。<span class="ev i">推断</span> 另一方面，Xcode 26.3（2026-02）已通过 MCP 开放 Xcode 能力给 Claude Agent / Codex，Xcode 27 加入了 skills + MCP + ACP 的插件机制。<span class="ev t">标题级</span> Apple 的 IDE 已经在走向 Agent，但模型调试这一块还停在「人坐在 GUI 前」。</p>
+<p>Apple 的调试对象始终是<b>一个模型文件</b>；debug gauge 能看到 App 里的推理事件，但看不到事件前后的业务代码（前处理、后处理、界面），也不涉及系统智能体调用 App Intents 的过程。这是我们可以补的地方。</p>
+</section>
+
+<section>
+<h2 id="others">04　其他厂商各有一块，没人把模型、App、Agent 串起来<small>一行一个</small></h2>
+<div class="tw"><table>
+<thead><tr><th>工具</th><th>做什么</th><th>与本方向的关系</th></tr></thead>
+<tbody>
+<tr><th>Google Model Explorer</th><td>大图可视化，多模型并排；可把逐节点误差（如量化与浮点的 MSE）叠加到图上</td><td>可视化与误差叠加做得最好，但不在 IDE 里、不连 App <span class="ev m">多源</span></td></tr>
+<tr><th>Google AI Edge Portal</th><td>云端真机跑 LLM 基准，内嵌 Model Explorer，可叠加逐算子时延与误差</td><td>云真机 + 可视化的组合，适合参考「远程真机」 <span class="ev t">标题级</span></td></tr>
+<tr><th>Android（Gemini Nano）</th><td>AICore 开发者预览 App 迭代 prompt；Android CLI skills</td><td>没找到 Android Studio 内的模型调试工具 <span class="ev i">推断</span></td></tr>
+<tr><th>Qualcomm AI Hub</th><td>云端真机执行，inference 与 profile 合并为一个 job，返回逐层耗时与计算单元</td><td>只在量化 job 里给 PSNR，没有逐层数值比对 <span class="ev t">标题级</span></td></tr>
+<tr><th>ExecuTorch Devtools</th><td>ETRecord + ETDump 采集中间输出，<code>Inspector.calculate_numeric_gap</code> 逐算子比较参考与端侧结果</td><td>概念上最接近 Core AI Debugger，但只有代码接口，正好说明「可编程接口」是刚需 <span class="ev o">原文</span></td></tr>
+<tr><th>NVIDIA Nsight DL Designer</th><td>ONNX 编辑 + TensorRT 性能分析，层映射回 ONNX 节点，可设逐层精度</td><td>偏性能，可参考「逐层精度设置」的交互 <span class="ev t">标题级</span></td></tr>
+<tr><th>Netron</th><td>只读的模型结构查看器</td><td>MindSpore 官方推荐用它看 <code>.ms</code>，说明鸿蒙目前没有自己的查看器 <span class="ev o">原文</span></td></tr>
+</tbody></table></div>
+<p><b>归纳。</b>各家都有一块：可视化（Model Explorer、Netron）、逐层比对（ExecuTorch、Core AI Debugger）、云真机（AI Edge Portal、AI Hub）、性能（Nsight）。没有一家把模型、App 和 Agent 放在同一条链路上，这是我们的空位。<span class="ev i">推断</span></p>
+</section>
+
+<section>
+<h2 id="harmony">05　鸿蒙的零件都在，链路断在两处<small>运行时、转换、验证、可视化、IDE、Agent、系统智能体</small></h2>
+<div class="tw"><table>
+<thead><tr><th>环节</th><th>已有</th><th>缺什么</th></tr></thead>
+<tbody>
+<tr><th>推理运行时</th><td>MindSpore Lite Kit（C++ / ArkTS 接口，CPU / NPU）；NNRt 对接 NPU / DSP；CANN Kit（原 HiAI Foundation）面向麒麟 NPU <span class="ev o">原文</span></td><td>运行时本身齐全；缺的是 IDE 侧对推理事件的感知</td></tr>
+<tr><th>模型转换</th><td><code>converter_lite</code>（只有 Linux 包）、CANN <code>tools_omg</code>，支持训练后量化 <span class="ev o">原文</span></td><td>不在 IDE 里；转换时不保留到源码的映射 <span class="ev i">推断</span></td></tr>
+<tr><th>精度验证</th><td>MindSpore Lite benchmark 可与标杆数据比精度（<code>--benchmarkDataFile</code>） <span class="ev o">原文</span></td><td>只比最终输出，不逐层；没有界面</td></tr>
+<tr><th>可视化</th><td>官方文档推荐 Netron 看 <code>.ms</code> <span class="ev o">原文</span></td><td>没有鸿蒙自己的模型查看器，看不到中间张量</td></tr>
+<tr><th>NPU 维测</th><td>CANN Codelab 演示 Profiling / Dump 采集，用于整网和单算子调优 <span class="ev t">标题级</span></td><td>是示例工程，不是 IDE 功能</td></tr>
+<tr><th>IDE 调优</th><td>DevEco Profiler「智慧调优」用自然语言分析冷启动、丢帧、内存 <span class="ev o">原文</span></td><td>覆盖 App 性能，不包括模型和 NPU；Profiler 里没找到推理泳道 <span class="ev i">推断</span></td></tr>
+<tr><th>Agent 接入</th><td>DevEco CLI 统一封装 ohpm / hvigor / hdc / emulator / hilog，内置 Skills 与 MCP，<code>devecocli init --mcp</code> 可接入 Claude Code 等；DevEco Code 终端 Agent <span class="ev t">标题级</span></td><td>只管写代码和构建，没有模型相关的命令或工具 <span class="ev i">推断</span></td></tr>
+<tr><th>系统智能体</th><td>HMAF 2.0（HDC 2026）主打「意图即服务」，小艺成为系统级 Agent；Intents Kit；Agent Framework Kit <span class="ev m">多源</span></td><td>开发者看不到系统模型如何匹配自己的意图、抽了什么参数，无法回放验证 <span class="ev i">推断</span></td></tr>
+<tr><th>小艺底层模型</th><td>不靠单一模型：云侧以盘古为主（openPangu 2.0，HDC 2026），解题走「盘古-DeepSeek」（华为支持页原文），小艺 Claw 接入 Kimi K3 可自选；端侧 HarmonyOS 7 起高端机有 30B MoE 全模态模型（Mate XT 2 首发） <span class="ev o">原文</span> / <span class="ev m">多源</span></td><td><b>意图匹配和参数抽取用哪个模型、在端侧还是云侧，华为没有公开。</b>自动路由规则未公开 <span class="ev i">未确认</span></td></tr>
+<tr><th>端侧大模型开放</th><td>Data Augmentation Kit 提供端侧问答，默认 Qwen2.5-7B，需白名单；PC/2in1 支持，手机侧可能不支持 <span class="ev o">原文</span> / <span class="ev s">单一来源</span></td><td>三方拿不到小艺自己的 30B 端侧模型（推断）；第一层覆盖 LLM 需等 Kit 正式开放范围确认</td></tr>
+</tbody></table></div>
+<p class="note">「缺什么」一栏标「推断」的，是多轮搜索没有找到，不等于一定不存在，需要和工具链、MindSpore、HMAF 团队确认。小艺模型细节详见 <code>_findings-xiaoyi.md</code>（2026-11-30）。</p>
+
+<h3>断在哪：两处</h3>
+<ol>
+<li><b>看不到每一个算子。</b>运行时、转换、精度验证都有，但比对只到最终输出，中间张量没有界面，也没有和 PyTorch 参考的逐算子对应。</li>
+<li><b>看不到意图调用。</b>系统智能体匹配意图、抽取参数的过程对开发者不可见，意图写得好不好只能靠猜；且意图段模型不公开，只能做「模型无关的调用链可观测」。</li>
+</ol>
+<p><b>概念关系。</b>运行时和转换是「能不能跑」；验证和可视化是「跑得对不对（算子级）」；IDE 和 Agent 是「谁来看、谁来用」；系统智能体是「谁来调用应用」。我们要补的是第二、第三、第四组之间的连接，而不是重做运行时。</p>
+<p><b>对第二层意图部分的启示（11-30）。</b>切入点应是<strong>模型无关的调用链可观测</strong>：用户语句 → 命中哪个意图/Skill → 抽出哪些槽位 → 应用收到什么入参 → 执行结果，并支持多设备对比、标注每一步在端侧还是云侧。前提是小艺侧开放 trace 接口。<span class="ev i">推断</span></p>
+</section>
+
+<section>
+<h2 id="users">06　头部团队已不开 IDE，交付形态必须 Agent 优先<small>I02 · 阿里千问办公 · 2026-11-24 · 单次访谈</small></h2>
+<p>I02 不直接涉及端侧模型，但他描述的工作方式，决定了这个特性应该以什么形态交付。<span class="ev i">单次访谈，不代表普遍情况</span></p>
+<div class="tw"><table>
+<thead><tr><th>访谈事实</th><th>对本特性的含义</th></tr></thead>
+<tbody>
+<tr><td>从未打开过 DevEco Studio；只对 AI 说「打开模拟器，装包验收一下」，AI 通过验收 skill 调 DevEco CLI 完成</td><td>模型调试必须能不开 IDE 使用：CLI + MCP + skill 是一等入口，GUI 是查看器</td></tr>
+<tr><td>任务多在一小时以上，睡前布置，第二天只看结果和流水线是否通过</td><td>量化、比对、评测这种长任务天然适合交给 Agent 夜里跑；输出要是一张结论卡 + 可点开的报告</td></tr>
+<tr><td>提交以服务端 Linux Docker 流水线为准；鸿蒙 command-line tools 在 Linux 跑不了，门禁落不了地</td><td>模型比对和评测要能在 Linux 跑，才能把「PSNR ≥ 阈值」「评测准确率不降」做成门禁</td></tr>
+<tr><td>IDE 内置 AI 如果装不了团队已有的 skill，就很难替代 Claude Code、Codex</td><td>以 MCP 工具形式提供，接进任何 Agent；不绑定 DevEco 自带助手</td></tr>
+<tr><td>AI 每犯一次错，就把规则写进团队规则文件</td><td>真机上抓到的错例要能一键沉淀进评测集，之后每次换模型自动回归</td></tr>
+</tbody></table></div>
+<p><b>研究边界。</b>这份访谈只能说明「团队怎么工作」，不能说明「端侧模型调试有多少人需要」。后者仍缺数据（见第 02 节的规模一行）。</p>
+</section>
+
+<div class="zone"><b>第三部分　设计</b><span>三层方向、demo</span></div>
+
+<section>
+<h2 id="design">07　把调试对象从「模型文件」换成「应用能力」，分三层落地</h2>
+<p><b>核心主张：调试对象从「模型文件」换成「应用能力」。</b>闫浩说「未来手机系统就是 AI，底层就是模型」，那么应用对外提供的就是一项项能力：有的靠应用自带模型实现（如票据识别），有的由系统智能体理解用户意图后调用（如小艺「记一笔」）。开发者关心的不是某个 <code>.ms</code> 文件，而是「我的这项能力为什么错了、换了模型之后还准不准」。因此 ArkTS / ArkUI 必须出现在调试链路里。</p>
+
+<div class="mm" aria-label="三层方向导图">
+  <div class="mm-root"><b>端侧模型调试</b><br>以应用能力为对象<br><span style="opacity:.75;font-size:12.5px">能力 → 链路 → 比对 → 验收</span></div>
+  <div class="mm-spine"><i style="top:16%"></i><i style="top:50%"></i><i style="top:84%"></i></div>
+  <div class="mm-branches">
+    <div class="mm-branch">
+      <div class="lab"><b>第一层 模型比对</b>补齐 · 对标 Core AI · <b>算子级</b></div>
+      <ul><li>真机 NPU 执行，逐算子中间张量与 PyTorch 参考比对</li><li>同步点 + 五种指标，A / B / 差值热力图，回溯到模型源码</li><li>结构图按算子节点 + 数据流；误差按模块归纳混合精度方案</li></ul>
+    </div>
+    <div class="mm-branch l2">
+      <div class="lab"><b>第二层 能力追踪</b>差异化 · ArkTS / ArkUI 介入</div>
+      <ul><li>一次能力调用：ArkUI 事件 → ArkTS 前处理 → 推理 → 后处理 → 渲染</li><li>推理泳道可展开为算子子泳道（耗时、计算单元、是否回落 CPU）</li><li>系统智能体调用应用意图：话术 → 意图匹配 → 参数抽取 → onExecute</li></ul>
+    </div>
+    <div class="mm-branch l3">
+      <div class="lab"><b>第三层 Agent 原生</b>屏蔽 IDE 底座</div>
+      <ul><li>CLI / MCP / 官方 Skill，JSON + HTML 报告（命名建议 <code>aimodel</code>）</li><li>Linux 可跑，进流水线门禁；任意 Agent 可调，DevEco Code 预装即用</li><li>Agent 夜间自己完成转换、真机比对、评测验收</li></ul>
+    </div>
+  </div>
+</div>
+
+<div class="layer">
+  <div class="tag">第一层<b>模型比对</b>补齐 · 算子级</div>
+  <div>
+    <h4>对齐 Core AI Debugger 的逐算子比对</h4>
+    <dl>
+      <dt>做什么</dt><dd>打开 <code>.ms</code> / <code>.om</code>：看算子节点图（类型、输入输出 shape、数据流连线）与模块归组；在真机指定计算单元（CPU / NPU）上执行，取每个算子的中间张量；与 PyTorch / ONNX 参考或另一配置按同步点逐算子比对，五种指标，A / B / 差值热力图；回溯到模型源码行。</dd>
+      <dt>多一步</dt><dd>按模块归纳误差，AI 直接给出混合精度方案（哪些算子回退 fp16）并一键复跑；同时能跳回 ArkTS 调用处。</dd>
+      <dt>依赖</dt><dd>MindSpore Lite / CANN 提供逐算子中间值导出；转换工具保留到源码的映射。</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="layer">
+  <div class="tag">第二层<b>能力追踪</b>差异化</div>
+  <div>
+    <h4>以一次能力调用为单位调试（ArkTS / ArkUI 介入）</h4>
+    <dl>
+      <dt>应用自带模型</dt><dd>在代码行上显示该能力的近期推理统计（类似 Code Lens）；泳道把一次调用拆成 ArkUI 事件 → ArkTS 前处理 → 推理 → 后处理 → 界面渲染。推理段可展开为算子子泳道：每个算子耗时、计算单元（CPU / NPU）、是否回落 CPU——对齐 Apple Instruments 的 Core AI 模板粒度。</dd>
+      <dt>系统智能体调用</dt><dd>对应用声明的意图，显示用户话术 → 系统模型意图匹配 → 参数抽取 → 应用 onExecute → 界面卡片；支持用一组话术批量重放。因意图段模型不公开，做成模型无关的调用链可观测，并标注端/云。</dd>
+      <dt>错例沉淀</dt><dd>用户手动改过结果、撤销过的调用自动标出；一键「存为评测样本」写进评测集，或带着当时的输入张量进入第一层算子比对。</dd>
+      <dt>对标</dt><dd>相当于 Apple debug gauge 的升级版：Apple 只记录推理事件，我们记录整条能力链路并可下钻到算子，并覆盖系统智能体这一侧。</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="layer">
+  <div class="tag">第三层<b>Agent 原生</b>屏蔽底座</div>
+  <div>
+    <h4>同一套能力以 CLI / MCP 开放，IDE 只是查看器</h4>
+    <dl>
+      <dt>做什么</dt><dd>第一、二层的每个动作都有对应命令和 MCP 工具，输出 JSON + 一份 HTML 报告；Linux Docker 可跑，能进流水线门禁。配一个「鸿蒙模型调优」skill，Agent 可以自己做「转换 → 上真机 → 逐算子比对 → 按评测集验收」的循环。</dd>
+      <dt>人看什么</dt><dd>结论卡（推荐方案、是否过门槛）+ 可点开的比对报告；需要深挖时在 DevEco Studio 里打开同一份报告。</dd>
+      <dt>调用方</dt><dd><b>任意 Agent 可调，DevEco Code 预装即用</b>——不独占。命名建议避开 <code>deveco model</code>（易与 Agent 所用大模型混淆），改用 <code>deveco aimodel</code> / <code>deveco capability</code>。<span class="ev i">推断</span></dd>
+      <dt>为什么现在</dt><dd>Apple 的 Core AI Debugger 还是纯 GUI；DevEco CLI / MCP 已经发布，加模型类命令的增量成本相对低。前提：CLI 解除对 Studio 的依赖并支持 Linux。</dd>
+    </dl>
+  </div>
+</div>
+</section>
+
+<section>
+<h2 id="relation">07b　与 DevEco Code / 27X 规划的关系<small>2026-11-30 findings · 推断待产品评审</small></h2>
+<p>端侧模型调试是现有 27X 规划之外新增的方向：规划和两份创新方向 deck 都没有端侧模型或小艺意图调试的条目；已有材料里的小艺只是「调用 DevEco 的入口」（方向相反）。它和规划的衔接点很清楚，也正好落在规划对三者的分工上。</p>
+<div class="tw"><table>
+<thead><tr><th>层</th><th>能力本体（算 / 采）</th><th>谁来看</th><th>谁来执行、改</th></tr></thead>
+<tbody>
+<tr><th>① 模型比对（算子级）</th><td>CLI / MCP：inspect / run / compare，Linux 可跑，<code>--gate</code> 进门禁</td><td>Studio：算子图、同步点、热力图、源码回溯</td><td>任意 Agent 按建议改混合精度后复跑</td></tr>
+<tr><th>② 能力追踪</th><td>CLI / MCP + 运行时埋点：capability.trace / eval、intent.replay</td><td>Studio 为主：Code Lens、五段泳道（可下钻算子）、事件表</td><td>DevEco Code 最适合改 ArkTS / 改意图描述</td></tr>
+<tr><th>③ Agent 原生</th><td>CLI + MCP + 官方 Skill（如 harmony-model-tuning）</td><td>结论卡：调用方面板或终端</td><td>调用方不限：Claude Code、Codex、DevEco Code、CI</td></tr>
+</tbody></table></div>
+<p><b>建议口径：</b>三层能力本体放进 DevEco CLI / MCP 和官方 Skill；Studio 做比对和链路的可视化深挖；DevEco Code 是预装即用的首方调用方，负责夜间调优和修复，但不独占。第三层可搭 7.1（12/30）CLI 开放 Skill / MCP 窗口；GUI 部分落在 8.X 更现实。第二层意图部分会把 DevEco 从「让外部 AI 会写鸿蒙」扩展到「让鸿蒙应用进 AI」，需 HMAF / 小艺开放调用数据。<span class="ev i">推断</span></p>
+<p class="note">完整分析见 <code>_findings-devecocode.md</code>。接口命令草案与落地节奏暂存在 <code>parked-规划与接口草案.html</code>。</p>
+</section>
+
+
+
+
+
+<section>
+<h2 id="demo">09　Demo 说明</h2>
+<div class="demo-link"><div><b>33 · 端侧模型调试台</b><br><span>用 deveco-design-system skill 搭建，鸿蒙 HDesign 2.0，浅色 / 深色可切换 · 算子级下钻</span></div><a href="../../demos/33-model-debugger/index.html">打开 demo</a></div>
+<p>故事线：一个记账应用 SmartLedger，票据识别模型从 fp16 换成 int8 后，真机上把 128.00 识别成 1280.00。整条链路可从能力段下钻到<strong>算子</strong>。</p>
+<div class="tw"><table>
+<thead><tr><th>场景</th><th>看到什么</th><th>对应层</th></tr></thead>
+<tbody>
+<tr><th>① 能力追踪</th><td>代码行上的推理统计；五段泳道显示问题出在推理段；<b>点选推理泳道可展开算子子泳道</b>（Concat / Reshape 等，各带耗时与 NPU/CPU）；事件表标出「用户改为 128.00」的两次；右侧是这次推理的现场。左侧切到「意图 · 记一笔」，看系统智能体把「一百二十八」抽成 1280 的链路。</td><td>第二层</td></tr>
+<tr><th>② 模型比对</th><td>112 个同步点（逐算子），红色全部集中在 neck.fpn；<b>结构图是算子节点 + 数据流连线</b>（类型、shape、计算单元）；切换五种指标颜色随之变化；A / 差值 / B 热力图；源码可在 PyTorch 与 ArkTS 调用处之间切换；AI 建议这 3 个算子回退 fp16。</td><td>第一层 · 算子级</td></tr>
+<tr><th>③ Agent 调用</th><td>在 Claude Code 里交代「PSNR ≥ 30 dB、准确率不掉超过 0.5%，明早给结论」；工具调用卡显示 compare / eval；结论卡对比 4 个方案并推荐方案 C；口径是「任意 Agent 可调，DevEco Code 预装即用」。</td><td>第三层</td></tr>
+</tbody></table></div>
+<p class="note">demo 中的代码、API 名、数值均为示意，用于说明交互，不代表已有接口或实测数据。「算子级」在此同时覆盖：数值比对（同步点相似度）、性能剖析（算子子泳道耗时与计算单元）、结构可视化（算子节点图）。</p>
+</section>
+
+
+
+
+
+<section>
+<h2 id="open">12　待确认</h2>
+<ul>
+<li><b>昱程：</b>闫浩给毛总讲时的「大概思路」是什么？和本文的三层是否一致，侧重哪一层？ChatGPT 分享链接里的内容请补充。</li>
+<li><b>MindSpore Lite / CANN：</b>能否按算子导出中间张量；转换时能否保留到 PyTorch / ONNX 源码的映射；单算子是否能标计算单元与回落 CPU。</li>
+<li><b>HMAF / 小艺：</b>开发者能否拿到自己意图被调用时的匹配结果和参数（trace）；是否允许话术回放；意图匹配/槽位抽取在端还是云。</li>
+<li><b>端侧大模型：</b>30B 端侧模型的激活参数与支持机型；小艺主对话默认云侧模型版本；Data Augmentation Kit 在 HarmonyOS 7 是否已支持手机。决定第一层要不要覆盖 LLM 场景。</li>
+<li><b>DevEco CLI 团队：</b>命令命名（建议 <code>aimodel</code> / <code>capability</code>，避免与 Agent 大模型混淆）；解除对 Studio ≥ 6.1.0 的依赖；Linux 支持节奏。</li>
+<li><b>规划归属：</b>①② 挂「验得了」、③ 挂「接得进」是否成立；与 Profiler（03/10/24）的采集边界；产品对「开放 vs 只给 DevEco Code」的立场。</li>
+<li><b>规模数据：</b>上架应用中使用 MindSpore Lite / CANN 的数量；意图调用成功率基线。</li>
+</ul>
+</section>
+
+<section class="refs">
+<h2 id="refs">13　来源</h2>
+<ol>
+<li><a href="https://developer.apple.com/core-ai-debugger/">Core AI Debugger · Apple Developer</a></li>
+<li><a href="https://developer.apple.com/documentation/coreai/inspecting-debugging-and-profiling-core-ai-models">Inspecting, debugging, and profiling Core AI models</a></li>
+<li><a href="https://developer.apple.com/documentation/coreai/validating-inference-correctness-against-a-reference-run">Validating inference correctness against a reference run</a></li>
+<li><a href="https://developer.apple.com/documentation/coreai/monitoring-model-performance-with-the-debug-gauge">Monitoring model performance with the debug gauge</a></li>
+<li><a href="https://developer.apple.com/documentation/coreai/integrating-on-device-ai-models-in-your-app-with-core-ai">Integrating on-device AI models in your app with Core AI</a></li>
+<li><a href="https://developer.apple.com/machine-learning/whats-new/">Apple Machine Learning · What's New</a></li>
+<li><a href="https://www.apple.com/newsroom/2026/02/xcode-26-point-3-unlocks-the-power-of-agentic-coding/">Xcode 26.3 agentic coding · Apple Newsroom</a></li>
+<li><a href="https://developer.apple.com/xcode/whats-new/">Xcode · What's New</a></li>
+<li><a href="https://www.mindspore.cn/lite/docs/zh-CN/r2.6.0rc1/tools/benchmark_tool.html">MindSpore Lite benchmark 工具</a>；<a href="https://www.mindspore.cn/lite/docs/zh-CN/master/use/visual_tool.html">可视化工具</a>；<a href="https://www.mindspore.cn/lite/docs/zh-CN/r2.4.10/mindir/converter_tool.html">转换工具</a></li>
+<li><a href="https://developer.huawei.com/consumer/cn/doc/harmonyos-references/capi-neural-network-runtime-h">Neural Network Runtime API</a>；<a href="https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/cannkit-overall-parameter">CANN Kit OMG 参数</a>；<a href="https://gitcode.com/HarmonyOS_Codelabs/cannkit_codelab_optimization_cpp">CANN Kit 调优 Codelab</a></li>
+<li><a href="https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ide-ai-profiler/">DevEco Profiler 智慧调优</a>；<a href="https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ide-deveco-cli-options">DevEco CLI 命令</a>；<a href="https://developer.huawei.com/consumer/cn/information/news/ef15dfdece68427d821125b947812e7d">DevEco CLI / DevEco Code 发布</a></li>
+<li><a href="https://developer.huawei.com/consumer/cn/doc/harmonyos-references/hmaf-function-component">Agent Framework Kit</a>；<a href="https://zhuanlan.zhihu.com/p/2048852966053040576">HMAF 2.0 解读（知乎）</a>；<a href="https://www.csdn.net/article/2026-06-12/161932345">HDC 2026 资讯（CSDN）</a></li>
+<li><a href="https://developers.googleblog.com/model-explorer-simplifying-ml-models-for-edge-devices/">Google Model Explorer</a>；<a href="https://cloud.google.com/blog/products/ai-machine-learning/benchmark-llms-on-device-with-ai-edge-portal">AI Edge Portal</a>；<a href="https://workbench.aihub.qualcomm.com/docs/hub/release_notes.html">Qualcomm AI Hub</a>；<a href="https://docs.pytorch.org/executorch/stable/model-inspector.html">ExecuTorch Inspector</a>；<a href="https://developer.nvidia.com/nsight-dl-designer">NVIDIA Nsight DL Designer</a></li>
+<li>小艺底层模型（11-30 更新，详见 <code>_findings-xiaoyi.md</code>）：<a href="https://consumer.huawei.com/cn/support/content/zh-cn16051425/">华为支持页 · 盘古-DeepSeek 解题</a>；<a href="https://www.huaweicloud.com/cloudplus/twentiethphase/detail07.html">华为云专栏（盘古 L0 精调）</a>；<a href="https://huggingface.co/openpangu/openPangu-Embedded-7B-model">openPangu 模型卡</a>；<a href="https://www.ithome.com/0/980/861.htm">小艺 Claw · Kimi K3（IT之家）</a>；端侧 30B 与机型为多源媒体，激活参数未核实；意图匹配模型未公开。</li>
+<li>与 DevEco Code / 规划关系（11-30，详见 <code>_findings-devecocode.md</code>）：analysis/overall-planning；创新点_三个方向_202609_3.pptx；ai-dev-readiness「两个方向不要混讲」。</li>
+<li>用户调研2026 / 会议纪要-I02-鱼非-阿里千问办公.md（内部）</li>
+<li>Apple 界面与场景补充：<code>core-ai-debugger-学习笔记01-调试器界面与分析逻辑.md</code>、<code>core-ai-debugger-学习笔记02-场景价值与截图研究.md</code></li>
+</ol>
+</section>
+</main>
+</div>
+</div>
+<script>
+(function(){
+  var links=[].slice.call(document.querySelectorAll('nav.toc a'));
+  var secs=links.map(function(a){return document.getElementById(a.getAttribute('href').slice(1));});
+  function on(){var y=window.scrollY+120,cur=0;secs.forEach(function(s,i){if(s&&s.offsetTop<=y)cur=i;});links.forEach(function(a,i){if(i===cur)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current');});}
+  window.addEventListener('scroll',on,{passive:true});on();
+})();
+</script>
+</body>
+</html>

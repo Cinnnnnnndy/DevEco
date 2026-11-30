@@ -33,7 +33,7 @@
    `python3 site/tools/thumb.py <slug>` 出缩略图；然后在这里把对应条目的 view 改成 'ready'、补 href 与 thumb。
    ===================================================================== */
 window.DEVECO_CATALOG = {
-  updated: '2026-11-28',
+  updated: '2026-11-30',
   title: '鸿蒙开发工具体验',
   lede: '围绕 DevEco Studio / DevEco Code / DevEco CLI 的体验设计：29 条创新点各一个可点的界面稿 demo（其中 9 条是新一轮规划重点），全部按鸿蒙电脑版蓝本与 AI Coding / 多 Agent 场景重做；加上设计系统、分析与汇报材料。全部是本地静态文件，双击即开。',
 
@@ -181,8 +181,16 @@ window.DEVECO_CATALOG = {
       section: 'directions',
       title: '鸿蒙特征 / 首发',
       icon: 'i-cat-harmony',
-      note: '没有对标，因为别人没有这个题——多形态、分布式、一次开发多端部署，只有我们手里有。做错了没人提醒，每条都要自己把判断规则定下来。9 条。',
+      note: '没有对标，因为别人没有这个题——多形态、分布式、一次开发多端部署，只有我们手里有。做错了没人提醒，每条都要自己把判断规则定下来。10 条。',
       items: [
+        {
+          no: '33', title: '端侧模型调试台：以应用能力为对象', subtitle: 'On-device Model Debugger · Capability Trace',
+          desc: '对标 Apple Core AI Debugger：调试对象从模型文件换成应用能力。① 能力链路（可下钻算子耗时与 NPU/CPU）② 逐算子比对（同步点、节点图、热力图、源码回溯）③ Agent 原生 CLI/MCP。任意 Agent 可调，DevEco Code 预装即用。',
+          view: 'ready', date: '2026-11-30', href: 'demos/33-model-debugger/index.html',
+          links: [{label:'研究与设计方向', href:'analysis/core-ai-debugger/index.html'}, {label:'单文件版', href:'demos/33-model-debugger/standalone.html'}],
+          tags: ['算子级', '能力追踪', 'Agent 原生', '小艺意图'], note: '规划外新增', key: '端侧模型调试',
+          thumb: { type: 'image', src: 'site/thumbs/33-model-debugger.jpg' },
+        },
         {
           no: '32', title: 'Device Box：模拟器、真机、远端设备一个窗口', subtitle: 'DevEco Device Box · HarmonyOS 7 visual',
           desc: '参照 Xcode 27 Device Hub 的「侧栏整理 / 画布操控 / 检查器配置」，把 17–20 的模拟器特性收进一个独立窗口，视觉用鸿蒙 7 的沉浸光感与粒子：多台画布与一多检查、鸿蒙特征与手势、场景一键应用到全部、远端借机、五步连接、分布式时间轴；点「特性来源」可看每处出自哪条。',
@@ -358,6 +366,20 @@ window.DEVECO_CATALOG = {
       icon: 'i-cat-chart',
       note: '同类产品怎么做、行业往哪走：对照 Claude Code、Codex、Cursor、Xcode 等，落到 DevEco 的建议。',
       items: [
+        {
+          title: '端侧模型调试：对标 Apple Core AI Debugger', subtitle: 'On-device Model Debugging · Core AI Debugger',
+          desc: '闫浩 11-25 布置：参考 Core AI Debugger，面向鸿蒙 IDE 做新特性，考虑屏蔽底座、面向 Agent。比对按算子做；调试对象换成应用能力（三层：模型比对 / 能力追踪 / Agent 原生）。并入 11-30 关于 DevEco Code 分工与小艺底层模型的 findings。',
+          view: 'doc', date: '2026-11-30', href: 'analysis/core-ai-debugger/index.html',
+          links: [
+            { label: '结论', href: 'analysis/core-ai-debugger/index.html#tldr' },
+            { label: 'Apple', href: 'analysis/core-ai-debugger/index.html#apple' },
+            { label: '三层方向', href: 'analysis/core-ai-debugger/index.html#design' },
+            { label: '与 DevEco Code', href: 'analysis/core-ai-debugger/index.html#relation' },
+            { label: 'Demo', href: 'demos/33-model-debugger/index.html' },
+          ],
+          tags: ['竞品分析', 'Core AI Debugger', '算子', '端侧模型', '小艺', 'DevEco Code', 'Agent'],
+          thumb: { type: 'doc', kind: 'MD' },
+        },
         {
           title: '消息锚点导航（对话「钢琴键」）：六家做法对照', subtitle: 'Message Anchor Navigation · Codex / OpenBitfun / Antigravity / WorkBuddy / CodeBuddy / Claude Code',
           desc: '对话左侧那排「钢琴键」的专业名称是消息锚点导航：每根刻度锚定一条用户提问，当前位置加长加深、滚动联动，悬停预览，点击跳转。Antigravity 官方 2.28.1 上线 conversation navigator，长对话按日期分章节、2.29.0 起章节有 AI 短标题；WorkBuddy 官方文档写明对话右侧刻度导航，悬停展开成提问列表，附两张官方截图；Codex 截图有刻度 + 书签，但各端不一致、GitHub 上用户一直在要；Claude Code /rewind 是回退不是浏览。拆出六个设计决策，更正上一版误读；评估 DevEco Code「刻度 + 三段卡片」方案（五个理由逐条核对），给出热区（整列 32px + 8px 桥接、纵向无缝、±3px 滞后、长对话参照 Codex 窗口跟随：间距固定 18px 不压缩，上下端淡出、轨道占满对话区高度，不做 token 度量）与悬停时间（首次 300ms、打开后 0ms 切换、离开 300ms、800ms 热态），附可交互 demo 与十条验收条件。',
