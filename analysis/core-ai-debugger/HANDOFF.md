@@ -37,8 +37,8 @@
 | `analysis/core-ai-debugger/_findings-xiaoyi.md` | 子 Agent 调研：小艺底层模型 | 11-30 新增，待并入报告 |
 | `analysis/core-ai-debugger/core-ai-debugger-学习笔记01/02-*.md` | Apple 调试器界面与分析逻辑、场景价值与截图研究 | 11-26/27 另一会话产出 |
 | `analysis/core-ai-debugger/parked-规划与接口草案.html` | 从主报告移出暂存的规划与接口草案 | 暂存 |
-| `demos/33-model-debugger/index.html` | Demo 主文件，三场景 `#trace` `#compare` `#agent`，鸿蒙 HDesign 2.0 | 11-30 已改完，门禁 ✅ |
-| `demos/33-model-debugger/standalone.html` | 单文件版（内联样式和图标），给 Cowork 预览面板、发附件用 | 11-30 已重建 |
+| `demos/33-model-debugger/index.html` | Demo 主文件，三场景 `#trace` `#compare` `#agent`，鸿蒙 HDesign 2.0 | 11-30：① pto 泳道；② 对齐 Apple 比对能力（同步点 A↔B、阈值图例、五种指标着色、参考/配置会话、Table/Image/Split）；门禁 ✅ |
+| `demos/33-model-debugger/standalone.html` | 单文件版（内联样式和图标），给 Cowork 预览面板、发附件用 | 随 index 重建 |
 | `demos/33-model-debugger/standalone-new.html` | 11-27 另一会话留下的单文件版本 | 旧，确认无用后可删 |
 | `site/tools/inline.py` | 单文件打包脚本：`python3 site/tools/inline.py demos/33-model-debugger/index.html` | 可用于其他 demo |
 | `site/catalog.js` | 启动页加了两张卡：「鸿蒙特征/首发」第一张（33 号，key 标重点），「竞品与趋势」第一张（报告） | 已改，和其他未提交改动混在一起 |
@@ -78,6 +78,7 @@
 | 优先级 | 事项 |
 |---|---|
 | P0 | ~~算子级~~：demo ① 算子子泳道 + ② 算子节点图；报告 02/03/07/09 已强调 |
+| P0 | ~~比对场景对齐 Apple Core AI Debugger~~：同步点配对、按相似度/执行顺序、指标阈值着色、对照参考或另一配置、张量三视图随算子/切片变化 |
 | P0 | ~~并入 findings~~：已写入报告 05 / 07b / 12 / 13 |
 | P1 | 和昱程对齐闫浩给毛总讲的思路；请对方补 ChatGPT 分享链接内容 |
 | P1 | ~~重截缩略图~~：已更新 `site/thumbs/33-model-debugger.jpg` |

@@ -4063,7 +4063,8 @@ footer code{font-family:var(--font-code);font-size:11px;padding:0 5px;border-rad
 .md-caption b{color:var(--ui-fg);font-weight:600}
 
 /* ---------- 窗口内部（全部走 Token） ---------- */
-.md-win{min-height:740px;min-width:1320px}
+.md-win{height:740px;min-height:740px;min-width:1320px;display:flex;flex-direction:column}
+.md-win .de-window__body{flex:1;min-height:0;overflow:hidden}
 .de-bottom-pane__bar{white-space:nowrap}
 .de-bottom-pane__bar .de-chip{flex:none}
 .md-body{flex:1;min-width:0;display:flex}
@@ -4199,11 +4200,35 @@ footer code{font-family:var(--font-code);font-size:11px;padding:0 5px;border-rad
 .md-metric{display:grid;grid-template-columns:1fr auto;gap:3px 8px;font-size:12px}
 .md-metric span:nth-child(odd){color:var(--text-tertiary)}
 .md-metric span:nth-child(even){font-family:var(--font-mono);text-align:right;font-variant-numeric:tabular-nums}
-.md-metric [data-cur="true"]{color:var(--text-primary);font-weight:600}
+.md-metric [data-cur="true"]{font-weight:600}
+.md-metric [data-lv="ok"]{color:var(--color-success)}
+.md-metric [data-lv="mid"]{color:var(--color-warning)}
+.md-metric [data-lv="bad"]{color:var(--color-error)}
 .md-sum-btn{appearance:none;border:0;background:transparent;padding:2px 6px;border-radius:6px;font:inherit;font-size:12.5px;color:var(--text-secondary,var(--color-text-secondary,inherit));cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:4px}
 .md-sum-btn:hover{color:var(--text-primary);background:var(--surface-hover)}
 .md-sum-btn:focus-visible{outline:2px solid var(--surface-primary);outline-offset:2px}
 .md-mod-head{padding:8px 10px 2px;font-size:12px;opacity:.8}
+/* 比对 · 对齐 Core AI Debugger：同步点配对 / 阈值图例 / 会话配置 */
+.md-sp{align-items:flex-start;padding-top:6px;padding-bottom:6px;height:auto;min-height:36px}
+.md-sp .de-nav__text{display:flex;flex-direction:column;gap:1px;line-height:1.35;white-space:normal}
+.md-sp .md-sp__a{font-family:var(--font-mono);font-size:12px;color:var(--text-primary)}
+.md-sp .md-sp__b{font-family:var(--font-mono);font-size:10.5px;color:var(--text-tertiary)}
+.md-sp .md-nav-meta{margin-top:2px}
+.md-legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:0 8px 8px;font-size:11px;color:var(--text-secondary)}
+.md-legend i{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.md-session{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.md-session .md-pair{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.md-session .md-pair strong{font-size:12px;font-weight:600;color:var(--text-primary);white-space:nowrap}
+.md-body[data-pane="compare"]{min-height:0;height:100%}
+.md-body[data-pane="compare"] .md-col{min-height:0;overflow:hidden}
+.md-body[data-pane="compare"] .md-graph{max-height:240px;overflow:auto}
+.md-body[data-pane="compare"] .de-aside{overflow:auto;min-height:0}
+.md-body[data-pane="compare"] .md-table{table-layout:fixed}
+.md-body[data-pane="compare"] .md-table th,.md-body[data-pane="compare"] .md-table td{overflow:hidden;text-overflow:ellipsis}
+.md-heat-bar{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:10.5px;color:var(--text-tertiary);font-family:var(--font-mono)}
+.md-heat-bar__ramp{flex:1;height:6px;border-radius:999px;background:linear-gradient(90deg,color-mix(in srgb,var(--surface-primary) 18%,transparent),var(--surface-primary),var(--color-error))}
+.md-cmp-bar{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:10px;width:100%}
+.md-cmp-bar .md-session{min-width:0;overflow:hidden}
 
 /* AI 建议卡 */
 .md-ai{border-radius:10px;padding:10px 12px;background:var(--de-ai-tint,var(--surface-selected));font-size:12.5px;line-height:19px;color:var(--text-primary)}
@@ -4352,28 +4377,31 @@ footer code{font-family:var(--font-code);font-size:11px;padding:0 5px;border-rad
           <aside class="de-aside" aria-label="本次推理现场" style="width:300px" id="cap-aside"></aside>
         </div>
 
-        <!-- ===================== 场景 ②：模型比对 ===================== -->
+        <!-- ===================== 场景 ②：模型比对（对齐 Apple Core AI Debugger） ===================== -->
         <div class="md-body" data-pane="compare" hidden>
-          <aside class="de-nav" aria-label="同步点" style="width:250px">
-            <div class="de-toolbar" style="padding:0 6px;min-height:36px;background:transparent">
+          <aside class="de-nav" aria-label="同步点" style="width:280px;display:flex;flex-direction:column;min-height:0">
+            <div class="de-toolbar" style="padding:0 6px;min-height:36px;background:transparent;flex:none">
               <span class="de-toolbar__title">同步点</span>
               <span class="de-toolbar__spacer"></span>
               <span class="de-tag" id="sp-count">0</span>
             </div>
-            <div class="de-chip-row" style="padding:0 6px 8px">
-              <button type="button" class="de-chip" aria-pressed="false" data-sort="sim">按相似度（本方案）</button>
-              <button type="button" class="de-chip" aria-pressed="true" data-sort="op">按执行顺序（截图同款）</button>
+            <div class="de-chip-row" style="padding:0 6px 6px;flex:none">
+              <button type="button" class="de-chip" aria-pressed="false" data-sort="sim">按相似度</button>
+              <button type="button" class="de-chip" aria-pressed="true" data-sort="op">按执行顺序</button>
             </div>
-            <div id="sp-list"></div>
+            <div class="md-legend" id="sp-legend" aria-label="相似度阈值" style="flex:none"></div>
+            <div id="sp-list" style="overflow:auto;flex:1;min-height:0"></div>
           </aside>
 
           <div class="md-col">
-            <div class="de-toolbar" style="gap:10px;flex-wrap:nowrap">
-              <span class="de-tag">A</span><span class="md-sub" style="white-space:nowrap">Mate 80 Pro · NPU · receipt_ocr_int8.ms</span>
-              <span class="de-tag">B</span><span class="md-sub" style="white-space:nowrap">参考 · PyTorch fp32 中间值</span>
-              <span class="de-toolbar__spacer"></span>
-              <span class="md-sub">指标</span>
-              <span class="de-select" style="width:150px"><select id="metric" aria-label="比对指标">
+            <div class="de-toolbar md-cmp-bar">
+              <div class="md-row" style="gap:6px;flex:none">
+                <button type="button" class="de-chip" aria-pressed="true" data-session="ref">对照参考运行</button>
+                <button type="button" class="de-chip" aria-pressed="false" data-session="cfg">对照另一配置</button>
+              </div>
+              <div class="md-session" id="session-bar"></div>
+              <span class="md-sub" style="flex:none">指标</span>
+              <span class="de-select" style="width:150px;flex:none"><select id="metric" aria-label="比对指标">
                 <option value="psnr">PSNR (dB)</option><option value="mae">MAE</option><option value="mse">MSE</option><option value="maxabs">Max Abs Error</option><option value="mrel">Mean Relative</option>
               </select></span>
             </div>
@@ -5164,12 +5192,12 @@ gate:  psnr_min=30dB  acc_drop_max=0.5%  device=Mate80Pro/npu</div>
   /* ---------------- 场景切换 ---------------- */
   var HINT = {
     trace:'在真机上复现一次识别错误；点选推理泳道可展开算子子泳道。',
-    compare:'出错的那次推理被带进来，和 PyTorch 参考逐算子比，找到误差从哪个算子开始变大。',
+    compare:'同步点 = 真机算子 ↔ 参考算子；五种指标着色；张量预览切 Table / Image / Split；可对照参考运行或另一配置。',
     agent:'同样的事交给 Agent：不打开 IDE，夜里跑完，第二天只看结论。'
   };
   var CAPTION = {
     trace:'<b>看点：</b>调试对象是应用的「能力」，不是一个模型文件。泳道把一次能力调用拆成 ArkUI 事件 → ArkTS 预处理 → 模型推理 → 后处理 → 渲染；点选推理泳道可展开算子子泳道；任务条复用 pto swimlane-task（canvas IN/compute/OUT）。用户手动改过结果的推理会被标出来，可一键存为评测样本或带着输入打开模型比对。左侧切到「意图 · 记一笔」，看系统智能体调用应用时的链路。',
-    compare:'<b>看点：</b>与 Core AI Debugger 同样的逐算子比对（同步点、五种指标、算子节点图 + 数据流连线、A / B / 差值热力图、回溯到 PyTorch 源码），多两件事：能跳回 ArkTS 调用处；AI 按模块归纳误差，直接给出混合精度方案并复跑。',
+    compare:'<b>看点：</b>对齐 Apple Core AI Debugger 比对能力——同步点配对（A↔B）、绿/黄/红阈值、按相似度或执行顺序排序、五种指标随选着色、模块归组节点图、源码行旁标分数、张量 Table/Image/Split（A · |A−B| · B）。鸿蒙多两件事：跳回 ArkTS 调用处；AI 按模块归纳并给出混合精度方案。',
     agent:'<b>看点：</b>屏蔽 IDE 底座。调试能力以 CLI / MCP 开放——任意 Agent 可调，DevEco Code 预装即用。Agent 自己转换、上真机、逐算子比对、按评测集验收，最后给一张结论卡；同一份报告可以在 IDE 里打开。访谈中三端团队已经不打开 IDE，只看结果和门禁是否通过（I02）。'
   };
   function go(s){
@@ -5697,30 +5725,99 @@ gate:  psnr_min=30dB  acc_drop_max=0.5%  device=Mate80Pro/npu</div>
   };
   var SPS = RAW.map(function(r, i){
     var p = r[3];
-    return { i:i, id:r[0], kind:r[1], name:r[2], op:r[1]+' '+r[0], path:p, mod:p.slice(-2).join(' › '), line:r[4], snip:r[5], psnr:r[6], io:SHAPE[r[1]] };
+    return { i:i, id:r[0], kind:r[1], name:r[2], op:r[1]+' '+r[0], path:p, mod:p.slice(-2).join(' › '), line:r[4], snip:r[5], psnr:r[6], io:SHAPE[r[1]], featured:true };
   });
+  /* 补齐其余同步点（绿点居多），总计数对齐 112；展开后可滚动浏览 */
+  (function padSyncPoints(){
+    var kinds = ['Conv','Sdpa','Add','Mul','Relu','Pad','Concat','Reshape'];
+    var shapes = SHAPE;
+    var i0 = SPS.length;
+    for (var n = 0; n < 95; n++){
+      var stage = 1 + (n % 4), block = 1 + ((n/4)|0) % 4;
+      var kind = kinds[n % kinds.length];
+      var path = (kind==='Pad' || kind==='Concat' || kind==='Reshape')
+        ? (kind==='Pad' ? HEADP : NECKP)
+        : STAGE(stage, block);
+      var psnr = 36 + (n % 9) * 0.7 + (n % 3) * 0.15;
+      var id = '0x' + (0x2100 + n).toString(16).toUpperCase();
+      var name = kind.toLowerCase() + '_' + (100 + n);
+      var io = shapes[kind] || shapes.Sdpa;
+      if (!shapes[kind]) io = { ins:[{shape:'1×200×512 float32',size:'400 KB'}], out:{shape:'1×200×512 float32',size:'400 KB'} };
+      SPS.push({ i:i0+n, id:id, kind:kind, name:name, op:kind+' '+id, path:path, mod:path.slice(-2).join(' › '), line:kind==='Pad'?42:(kind==='Concat'||kind==='Reshape'?34:754), snip:kind==='Pad'?'head':(kind==='Concat'||kind==='Reshape'?'fpn':'att'), psnr:+psnr.toFixed(2), io:io, featured:false });
+    }
+  })();
   SPS.forEach(function(s){
     var e = Math.pow(10, -s.psnr/20);
     s.mae = +(e*0.9).toFixed(4); s.mse = +(e*e*1.3).toFixed(6); s.maxabs = +(e*7.5).toFixed(3); s.mrel = +(e*2.1).toFixed(4);
   });
   function derive(k, psnr){ var e = Math.pow(10,-psnr/20); return {mae:e*0.9, mse:e*e*1.3, maxabs:e*7.5, mrel:e*2.1}[k]; }
-  var METRIC = { psnr:{label:'PSNR', unit:' dB'}, mae:{label:'MAE', unit:''}, mse:{label:'MSE', unit:''}, maxabs:{label:'Max Abs', unit:''}, mrel:{label:'Mean Rel', unit:''} };
+  var METRIC = { psnr:{label:'PSNR', unit:' dB', higherBetter:true}, mae:{label:'MAE', unit:'', higherBetter:false}, mse:{label:'MSE', unit:'', higherBetter:false}, maxabs:{label:'Max Abs', unit:'', higherBetter:false}, mrel:{label:'Mean Rel', unit:'', higherBetter:false} };
   Object.keys(METRIC).forEach(function(k){
     METRIC[k].good = k==='psnr' ? function(v){ return v>=35?'ok':v>=25?'mid':'bad'; }
                                 : function(v){ return v<=derive(k,35)?'ok':v<=derive(k,25)?'mid':'bad'; };
+    METRIC[k].thresh = k==='psnr'
+      ? { ok:'≥ 35 dB', mid:'25–35 dB', bad:'< 25 dB' }
+      : { ok:'≤ '+derive(k,35).toPrecision(2), mid:'≤ '+derive(k,25).toPrecision(2), bad:'> '+derive(k,25).toPrecision(2) };
   });
-  var metric = 'psnr', sortBy = 'op', selSp = 13, srcMode = 'py', tslice = 0;
+  var metric = 'psnr', sortBy = 'op', selSp = 13, srcMode = 'py', tslice = 0, session = 'ref', showAllSp = false;
   var TSLICES = ['1 → 6 (Rows)','33 → 38 (Rows)','97 → 102 (Rows)'];
-  function lv(s){ return METRIC[metric].good(s[metric]); }
-  function fmt(s){ var v = s[metric]; return (metric==='psnr'? v.toFixed(1) : v) + METRIC[metric].unit; }
+  var SESSION = {
+    ref:{
+      a:'Mate 80 Pro · NPU · receipt_ocr_int8.ms',
+      b:'参考 · PyTorch fp32 · ref.intermediates',
+      note:'Validate against a reference run'
+    },
+    cfg:{
+      a:'Mate 80 Pro · NPU · receipt_ocr_int8.ms',
+      b:'Mate 80 Pro · CPU · 同模型同输入',
+      note:'Validate across configurations'
+    }
+  };
+  function metricVal(s, key){
+    key = key || metric;
+    if (session!=='cfg') return s[key];
+    /* 对照另一配置：CPU 路径误差略小，演示配置差 */
+    if (key==='psnr') return +(s.psnr + 4.2 + (s.i%3)*0.3).toFixed(2);
+    var e = Math.pow(10, -(s.psnr+4.2)/20);
+    var map = {mae:e*0.9, mse:e*e*1.3, maxabs:e*7.5, mrel:e*2.1};
+    return key==='mse' ? +map[key].toFixed(6) : +map[key].toFixed(4);
+  }
+  function lv(s){ return METRIC[metric].good(metricVal(s)); }
+  function fmt(s, key){ key = key || metric; var v = metricVal(s, key); return (key==='psnr'? Number(v).toFixed(1) : v) + METRIC[key].unit; }
+  function worseFirst(a,b){
+    var av = metricVal(a), bv = metricVal(b);
+    return METRIC[metric].higherBetter ? (av - bv) : (bv - av);
+  }
+  function renderLegend(){
+    var t = METRIC[metric].thresh;
+    document.getElementById('sp-legend').innerHTML =
+      '<i><span class="md-dot" data-lv="ok"></span>'+t.ok+'</i>'+
+      '<i><span class="md-dot" data-lv="mid"></span>'+t.mid+'</i>'+
+      '<i><span class="md-dot" data-lv="bad"></span>'+t.bad+'</i>'+
+      '<span class="md-sub">随当前指标着色</span>';
+  }
+  function renderSession(){
+    var s = SESSION[session];
+    document.getElementById('session-bar').innerHTML =
+      '<div class="md-pair"><span class="de-tag">A</span><strong>'+esc(s.a)+'</strong></div>'+
+      '<span class="md-sub">↔</span>'+
+      '<div class="md-pair"><span class="de-tag">B</span><strong>'+esc(s.b)+'</strong></div>';
+  }
 
   function rowHTML(s){
-    return '<button type="button" class="de-nav__item" data-sp="'+s.i+'"'+(s.i===selSp?' aria-current="page"':'')+' style="padding-left:24px"><i class="md-dot" data-lv="'+lv(s)+'"></i><span class="de-nav__text md-mono">'+esc(s.op)+'</span><i class="md-nav-meta">'+fmt(s)+'</i></button>';
+    var bName = session==='cfg' ? (s.kind+' '+s.id+' · CPU') : s.name;
+    return '<button type="button" class="de-nav__item md-sp" data-sp="'+s.i+'"'+(s.i===selSp?' aria-current="page"':'')+' style="padding-left:24px">'+
+      '<i class="md-dot" data-lv="'+lv(s)+'"></i>'+
+      '<span class="de-nav__text"><span class="md-sp__a">'+esc(s.op)+'</span><span class="md-sp__b">↔ '+esc(bName)+'</span></span>'+
+      '<i class="md-nav-meta">'+fmt(s)+'</i></button>';
   }
   function renderSp(){
+    renderLegend();
+    renderSession();
     var list = SPS.slice();
-    if (sortBy==='sim') list.sort(function(a,b){ return a.psnr-b.psnr; });
-    document.getElementById('sp-count').textContent = '112';
+    if (sortBy==='sim') list.sort(worseFirst);
+    if (!showAllSp) list = list.filter(function(s){ return s.featured; });
+    document.getElementById('sp-count').textContent = String(SPS.length);
     var html = '', last = null;
     list.forEach(function(s){
       if (sortBy==='op' && s.mod!==last){
@@ -5729,13 +5826,18 @@ gate:  psnr_min=30dB  acc_drop_max=0.5%  device=Mate80Pro/npu</div>
       }
       html += rowHTML(s);
     });
-    html += '<div class="de-nav__label">另有 95 个同步点未展开</div>'+
-      '<p class="md-sub" style="margin:6px 6px 0;line-height:1.6">示意：模块树、算子类型和源码行的粒度参考 Core AI Debugger 截图；数值、配对规则和颜色阈值是本 demo 的假设。「按执行顺序」是截图的排法，「按相似度」是本方案的设计。</p>';
+    if (!showAllSp){
+      html += '<div style="padding:8px 10px"><button type="button" class="de-button de-button--secondary de-button--s" id="sp-expand">展开其余 '+(SPS.length-RAW.length)+' 个同步点</button></div>';
+    } else {
+      html += '<div style="padding:8px 10px"><button type="button" class="de-button de-button--quiet de-button--s" id="sp-expand">只看重点 ' + RAW.length + ' 个</button></div>';
+    }
+    html += '<p class="md-sub" style="margin:0 10px 10px;line-height:1.6">同步点 = 真机算子 ↔ '+(session==='ref'?'PyTorch 参考算子':'另一配置同名算子')+'。阈值随当前指标变化（对齐 Core AI Debugger）。</p>';
     document.getElementById('sp-list').innerHTML = html;
-    // 结构图：按模块分组（模块 › 子模块）
     var mods = [], by = {};
-    SPS.forEach(function(s){ if(!by[s.mod]){by[s.mod]=[];mods.push(s.mod);} by[s.mod].push(s); });
-    document.getElementById('graph').innerHTML = '<p class="md-sub" style="margin:0 0 10px">算子节点图 · 箭头表示数据流 · shape 取自 Outputs · 计算单元示意 NPU（Reshape 在本例回落 CPU）</p>'+mods.map(function(m){
+    /* 结构图只画重点同步点，避免展开 112 个时把工作区撑爆 */
+    var graphSrc = SPS.filter(function(s){ return s.featured; });
+    graphSrc.forEach(function(s){ if(!by[s.mod]){by[s.mod]=[];mods.push(s.mod);} by[s.mod].push(s); });
+    document.getElementById('graph').innerHTML = '<p class="md-sub" style="margin:0 0 10px">结构视图 · 算子节点 + 数据流 · 选中同步点后 Structure / Source / Inspector 同步（对齐 Core AI Debugger）</p>'+mods.map(function(m){
       var hot = by[m].some(function(s){ return lv(s)==='bad'; });
       return '<div class="md-module" data-hot="'+hot+'"><span class="md-module-name">'+esc(m)+(hot?' · 误差集中在这里':'')+'</span><div class="md-ops">'+
         by[m].map(function(s){
@@ -5763,64 +5865,88 @@ gate:  psnr_min=30dB  acc_drop_max=0.5%  device=Mate80Pro/npu</div>
       crumb.textContent = '… › ' + s.path.slice(-3).join(' › ') + ' · receipt_ocr.py:' + s.line;
       code.innerHTML = sn.lines.map(function(r){
         var on = r[0]===s.line;
-        var same = SPS.filter(function(x){ return x.line===r[0] && x.snip===s.snip; });
+        var same = SPS.filter(function(x){ return x.line===r[0] && x.snip===s.snip && x.featured; });
         var tag = '';
-        if (same.length && metric==='psnr'){
-          var v = on ? s.psnr : Math.min.apply(null, same.map(function(x){ return x.psnr; }));
-          tag = '<span class="md-sub" style="margin-left:auto;padding-right:12px;white-space:nowrap">'+v.toFixed(1)+' dB'+(on?'':'（该行最低）')+'</span>';
+        if (same.length){
+          var pick = on ? s : same.slice().sort(worseFirst)[0];
+          var lvl = lv(pick);
+          tag = '<span class="md-sub" style="margin-left:auto;padding-right:12px;white-space:nowrap;color:var(--color-'+(lvl==='ok'?'success':lvl==='mid'?'warning':'error')+')">'+fmt(pick)+(on?'':'（该行最差）')+'</span>';
         }
         return '<div class="de-code-line"'+(on?' data-current="true"':'')+' style="display:flex;align-items:baseline"><span class="de-code-gutter">'+r[0]+'</span><span class="de-code-content">'+esc(r[1])+'</span>'+tag+'</div>';
       }).join('');
     } else {
-      crumb.textContent = 'entry › ets › pages › ReceiptScanPage.ets';
+      crumb.textContent = 'entry › ets › pages › ReceiptScanPage.ets · 捕获自同步点 '+s.op;
       code.innerHTML = ETS.map(function(r){
         var on = r[0]===16;
-        return '<div class="de-code-line"'+(on?' data-current="true"':'')+'><span class="de-code-gutter">'+r[0]+'</span><span class="de-code-content">'+r[1]+'</span></div>';
+        return '<div class="de-code-line"'+(on?' data-current="true"':'')+' style="display:flex;align-items:baseline"><span class="de-code-gutter">'+r[0]+'</span><span class="de-code-content">'+r[1]+'</span>'+(on?'<span class="md-sub" style="margin-left:auto;padding-right:12px">'+esc(s.op)+' · '+fmt(s)+'</span>':'')+'</div>';
       }).join('');
     }
   }
 
   function renderInspector(){
     var s = SPS[selSp]; if (!s) return;
-    var low3 = SPS.slice().sort(function(a,b){ return a.psnr-b.psnr; }).slice(0,3);
+    var low3 = SPS.filter(function(x){ return x.featured; }).slice().sort(worseFirst).slice(0,3);
     var ins = s.io.ins.map(function(x,k){ return '<dt class="md-mono">Values'+k+'</dt><dd>'+x.shape+' · '+x.size+'</dd>'; }).join('');
+    var pairB = session==='cfg' ? (s.kind+' '+s.id+' · CPU') : s.name;
     var h = ''+
-      '<div class="md-sec"><h4>'+esc(s.op)+'</h4><dl class="md-kv"><dt>算子</dt><dd>'+esc(s.kind)+' · int8 · NPU</dd><dt>模块</dt><dd class="md-mono">'+esc(s.path.join(' › '))+'</dd><dt>源码</dt><dd class="md-mono">receipt_ocr.py:'+s.line+'</dd></dl></div>'+
+      '<div class="md-sec"><h4>'+esc(s.op)+'</h4><dl class="md-kv">'+
+        '<dt>同步点</dt><dd class="md-mono">A '+esc(s.op)+' ↔ B '+esc(pairB)+'</dd>'+
+        '<dt>算子</dt><dd>'+esc(s.kind)+' · int8 · '+(s.kind==='Reshape'?'CPU 回落':'NPU')+'</dd>'+
+        '<dt>模块</dt><dd class="md-mono">'+esc(s.path.join(' › '))+'</dd>'+
+        '<dt>源码</dt><dd class="md-mono">receipt_ocr.py:'+s.line+'</dd></dl></div>'+
       '<div class="md-sec"><h4>五种指标</h4><div class="md-metric">'+
-        ['psnr','mae','mse','maxabs','mrel'].map(function(k){ var v=s[k]; return '<span'+(k===metric?' data-cur="true"':'')+'>'+METRIC[k].label+'</span><span'+(k===metric?' data-cur="true"':'')+'>'+(k==='psnr'?v.toFixed(1)+' dB':v)+'</span>'; }).join('')+
-      '</div></div>'+
+        ['psnr','mae','mse','maxabs','mrel'].map(function(k){
+          var v=metricVal(s,k), lvl=METRIC[k].good(v);
+          return '<span'+(k===metric?' data-cur="true"':'')+'>'+METRIC[k].label+'</span><span data-lv="'+lvl+'"'+(k===metric?' data-cur="true"':'')+'>'+(k==='psnr'?Number(v).toFixed(1)+' dB':v)+'</span>';
+        }).join('')+
+      '</div><p class="md-sub" style="margin:6px 0 0">颜色随各指标自身阈值（metric-aware），与左侧圆点一致。</p></div>'+
       '<div class="md-sec"><h4>Inputs</h4><dl class="md-kv">'+ins+'</dl></div>'+
       '<div class="md-sec"><h4>Outputs</h4><dl class="md-kv"><dt>Result</dt><dd>'+s.io.out.shape+' · '+s.io.out.size+'</dd></dl></div>'+
       '<div class="md-sec"><h4>张量预览 · Result</h4>'+tensorBlock(s)+'</div>'+
       '<div class="md-sec"><div class="md-ai"><header>'+ic('hm-ic-ide-ai填充','','color:inherit')+'相似度最低的模块是 '+esc(low3[0].mod)+'</header>'+
-        '示意：'+low3.map(function(x){ return esc(x.op)+' '+x.psnr.toFixed(1)+' dB'; }).join('、')+'。这几个算子在 int8 量化后的响应被压平，和「128.00 识别成 1280.00」一致。'+
+        '示意：'+low3.map(function(x){ return esc(x.op)+' '+fmt(x,'psnr'); }).join('、')+'。这几个算子在 int8 量化后的响应被压平，和「128.00 识别成 1280.00」一致。'+
         '<div class="md-row"><button type="button" class="de-button de-button--primary de-button--s">这 3 个算子改 fp16 并复跑</button><button type="button" class="de-button de-button--secondary de-button--s" data-go="agent">交给 Agent 夜间调优</button></div></div>'+
         '<p class="md-sub" style="margin:8px 0 0">逐层比对只能说明转换和量化有没有改变输出；识别得准不准，还要看评测集结果。</p></div>';
     document.getElementById('inspector').innerHTML = h;
     drawHeat(s);
   }
 
+  function tensorVals(s){
+    /* 数值随算子 + 切片变化，演示「选同步点 → 张量跟着变」 */
+    var amp = Math.pow(10, -s.psnr/20);
+    var seed = (s.i * 17 + tslice * 31) % 97;
+    var rows = [];
+    for (var i=0;i<6;i++){
+      var b = ((Math.sin((seed+i)*0.7)+1)*1.8 - 0.6);
+      var a = b - amp * (0.8 + ((seed+i*3)%5)*0.35) * (i===3||i===1?2.4:1);
+      rows.push([+a.toFixed(2), +b.toFixed(2)]);
+    }
+    return rows;
+  }
   function tensorBlock(s){
     var modes = [['image','图像'],['split','并排'],['table','数值表']];
     var chips = modes.map(function(m){ return '<button type="button" class="de-chip" aria-pressed="'+(tmode===m[0])+'" data-tmode="'+m[0]+'">'+m[1]+'</button>'; }).join('');
+    var bLabel = session==='cfg' ? 'B · 同设备 CPU' : 'B · PyTorch fp32 参考';
     var head = '<dl class="md-kv" style="grid-template-columns:72px 1fr;margin:0 0 8px"><dt>格式</dt><dd class="md-mono">float32</dd><dt>形状</dt><dd class="md-mono">'+s.io.out.shape+'</dd><dt>切片</dt><dd><span class="de-select" style="width:170px"><select data-slice aria-label="切片">'+
       TSLICES.map(function(t,k){ return '<option value="'+k+'"'+(k===tslice?' selected':'')+'>'+t+'</option>'; }).join('')+'</select></span></dd></dl>';
     var body;
+    var vals = tensorVals(s);
     if (tmode==='table'){
       var off = [0,32,96][tslice];
-      var vals = [[0.12,0.11],[0.87,0.85],[-0.41,-0.40],[2.16,2.10],[1.03,1.01],[-0.22,-0.19]];
-      body = '<table class="md-table" style="min-width:0"><thead><tr><th>行 · 列</th><th class="md-num">A · NPU</th><th class="md-num">B · 参考</th><th class="md-num">|A − B|</th></tr></thead><tbody>'+
-        vals.map(function(v,i){ var d = Math.abs(v[0]-v[1]); var bad = d>0.04; return '<tr'+(bad?' style="color:var(--color-error)"':'')+'><td class="md-mono">'+(off+i+1)+' · '+(i*71+5)+'</td><td class="md-num">'+v[0].toFixed(2)+'</td><td class="md-num">'+v[1].toFixed(2)+'</td><td class="md-num">'+d.toFixed(2)+'</td></tr>'; }).join('')+
-        '</tbody></table><p class="md-sub" style="margin:6px 0 0">数值为示意，标红的是差值较大的位置；切片只作用于数值表。</p>';
+      body = '<table class="md-table" style="min-width:0"><thead><tr><th>行 · 列</th><th class="md-num">A · NPU</th><th class="md-num">'+esc(bLabel.replace('B · ',''))+'</th><th class="md-num">|A − B|</th></tr></thead><tbody>'+
+        vals.map(function(v,i){ var d = Math.abs(v[0]-v[1]); var bad = d>Math.max(0.04, s.maxabs*0.15); return '<tr'+(bad?' style="color:var(--color-error)"':'')+'><td class="md-mono">'+(off+i+1)+' · '+(i*71+5+(s.i%7))+'</td><td class="md-num">'+v[0].toFixed(2)+'</td><td class="md-num">'+v[1].toFixed(2)+'</td><td class="md-num">'+d.toFixed(2)+'</td></tr>'; }).join('')+
+        '</tbody></table><p class="md-sub" style="margin:6px 0 0">随选中同步点与切片变化；标红为差值偏大的位置。</p>';
     } else if (tmode==='split'){
       body = '<div class="md-heat" style="grid-template-columns:1fr 1fr">'+
-        '<figure><figcaption><span>A · 真机 NPU int8</span></figcaption><canvas width="560" height="112" data-heat="a"></canvas></figure>'+
-        '<figure><figcaption><span>B · PyTorch fp32 参考</span></figcaption><canvas width="560" height="112" data-heat="b"></canvas></figure></div>';
+        '<figure><figcaption><span>A · 真机 NPU int8</span><span class="md-mono">slice '+TSLICES[tslice]+'</span></figcaption><canvas width="560" height="112" data-heat="a"></canvas></figure>'+
+        '<figure><figcaption><span>'+esc(bLabel)+'</span><span class="md-mono">slice '+TSLICES[tslice]+'</span></figcaption><canvas width="560" height="112" data-heat="b"></canvas></figure></div>'+
+        '<div class="md-heat-bar"><span>low</span><span class="md-heat-bar__ramp"></span><span>high</span></div>';
     } else {
       body = '<div class="md-heat">'+
-        '<figure><figcaption><span>A · 真机 NPU int8</span><span class="md-mono">min −0.82 · max 3.91</span></figcaption><canvas width="560" height="112" data-heat="a"></canvas></figure>'+
+        '<figure><figcaption><span>A · 真机 NPU int8</span><span class="md-mono">slice '+TSLICES[tslice]+'</span></figcaption><canvas width="560" height="112" data-heat="a"></canvas></figure>'+
         '<figure><figcaption><span>差值 |A − B|</span><span class="md-mono">max '+s.maxabs+'</span></figcaption><canvas width="560" height="112" data-heat="d"></canvas></figure>'+
-        '<figure><figcaption><span>B · PyTorch fp32 参考</span><span class="md-mono">min −0.80 · max 3.88</span></figcaption><canvas width="560" height="112" data-heat="b"></canvas></figure></div>';
+        '<figure><figcaption><span>'+esc(bLabel)+'</span><span class="md-mono">slice '+TSLICES[tslice]+'</span></figcaption><canvas width="560" height="112" data-heat="b"></canvas></figure></div>'+
+        '<div class="md-heat-bar"><span>low</span><span class="md-heat-bar__ramp"></span><span>high / |Δ|</span></div>';
     }
     return head+'<div class="md-row" style="gap:6px;margin:0 0 8px">'+chips+'</div>'+body;
   }
@@ -5837,16 +5963,18 @@ gate:  psnr_min=30dB  acc_drop_max=0.5%  device=Mate80Pro/npu</div>
   function drawHeat(s){
     var err = cssVar('--color-error'), pri = cssVar('--surface-primary'), bg = cssVar('--surface-field');
     var amp = Math.min(1, Math.pow(10,-s.psnr/20)*14);
+    var ox = 220 + (s.i % 7) * 28 + tslice * 40;
+    var oy = 40 + (s.i % 5) * 8 + tslice * 6;
     document.querySelectorAll('canvas[data-heat]').forEach(function(c){
       var k = c.getAttribute('data-heat'), g = c.getContext('2d'), W=c.width, H=c.height, cw=8, ch=8;
       g.fillStyle = bg; g.fillRect(0,0,W,H);
       for (var y=0;y<H;y+=ch) for (var x=0;x<W;x+=cw){
-        var base = (Math.sin(x/37)+Math.cos(y/19+x/90)+2)/4;
-        var hot = Math.exp(-(Math.pow((x-360)/60,2)+Math.pow((y-56)/26,2)));
+        var base = (Math.sin((x+s.i*3)/37)+Math.cos((y+tslice*11)/19+x/90)+2)/4;
+        var hot = Math.exp(-(Math.pow((x-ox)/54,2)+Math.pow((y-oy)/22,2)));
         var v;
         if (k==='b') v = base;
         else if (k==='a') v = Math.max(0, base - hot*amp*0.9);
-        else v = hot*amp + ((x*7+y*13)%17)/400;
+        else v = hot*amp + ((x*7+y*13+s.i)%17)/400;
         g.globalAlpha = Math.max(.04, Math.min(1, v));
         g.fillStyle = k==='d' ? err : pri;
         g.fillRect(x,y,cw-1,ch-1);
@@ -5854,9 +5982,14 @@ gate:  psnr_min=30dB  acc_drop_max=0.5%  device=Mate80Pro/npu</div>
       g.globalAlpha = 1;
     });
   }
-  document.getElementById('sp-list').addEventListener('click', function(e){ var b=e.target.closest('[data-sp]'); if(!b) return; selSp=+b.getAttribute('data-sp'); renderSp(); });
+  document.getElementById('sp-list').addEventListener('click', function(e){
+    var ex = e.target.closest('#sp-expand');
+    if (ex){ showAllSp = !showAllSp; renderSp(); return; }
+    var b=e.target.closest('[data-sp]'); if(!b) return; selSp=+b.getAttribute('data-sp'); renderSp();
+  });
   document.getElementById('graph').addEventListener('click', function(e){ var b=e.target.closest('[data-sp]'); if(!b) return; selSp=+b.getAttribute('data-sp'); renderSp(); });
   document.querySelectorAll('[data-sort]').forEach(function(b){ b.addEventListener('click', function(){ sortBy=b.getAttribute('data-sort'); document.querySelectorAll('[data-sort]').forEach(function(x){x.setAttribute('aria-pressed', x===b);}); renderSp(); }); });
+  document.querySelectorAll('[data-session]').forEach(function(b){ b.addEventListener('click', function(){ session=b.getAttribute('data-session'); document.querySelectorAll('[data-session]').forEach(function(x){x.setAttribute('aria-pressed', x===b);}); renderSp(); }); });
   document.querySelectorAll('[data-code]').forEach(function(b){ b.addEventListener('click', function(){ srcMode=b.getAttribute('data-code'); document.querySelectorAll('[data-code]').forEach(function(x){x.setAttribute('aria-pressed', x===b);}); renderSrc(); }); });
   document.getElementById('metric').addEventListener('change', function(e){ metric = e.target.value; renderSp(); });
 
