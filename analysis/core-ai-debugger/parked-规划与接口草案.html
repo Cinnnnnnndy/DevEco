@@ -1,0 +1,67 @@
+<!-- 暂存：与落地规划、接口草案、汇报追问相关的章节，暂不关注，从 index.html 移出 -->
+<section>
+<h2 id="relation">07b　它属于「工程基础」这一层：IDE 提供证据，DevEco Code 和第三方 Agent 来调用<small>对齐 27X 整体规划 · 内部材料</small></h2>
+<p>27X 整体规划把 AI 开发拆成三层：<b>任务组织（ADE）</b>、<b>执行（Agent）</b>、<b>工程基础（IDE）</b>。端侧模型调试不是一个新的 Agent，它是 IDE 这一层提供的工程能力：给执行层返回证据，让结论能被验收。</p>
+<div class="tw"><table>
+<thead><tr><th>规划层</th><th>在这个方向里是谁</th><th>具体做什么</th></tr></thead>
+<tbody>
+<tr><th>任务组织 · ADE</th><td>开发者 + 任务编排</td><td>把「PSNR ≥ 30、准确率不掉 0.5%」记成任务目标，安排夜间执行，明早看结论卡。规划里的「执行后」验收就落在这里 <span class="ev t">原文</span></td></tr>
+<tr><th>执行 · Agent</th><td><b>DevEco Code</b>（专业工程开发 Agent），或开发者自选的第三方 Agent</td><td>调用 <code>deveco model compare</code>、<code>capability.eval</code> 等工具，拿到比对结果后再改代码、重跑。DevEco Code 是这个方向的首选调用方 <span class="ev t">原文</span></td></tr>
+<tr><th>工程基础 · IDE</th><td>DevEco Studio（查看器）+ CLI / MCP（能力本体）</td><td>提供模型比对、能力链路、评测集三类证据，回传日志与报告。Studio 负责「深挖时打开同一份报告」，不再独占能力 <span class="ev i">推断</span></td></tr>
+</tbody></table></div>
+<h3>与规划的对应关系</h3>
+<div class="tw"><table>
+<thead><tr><th>规划要点</th><th>本方向的落点</th></tr></thead>
+<tbody>
+<tr><th>「IDE 做管道，集成第三方 Agent」</th><td>三层能力全部以 MCP 工具开放，DevEco Code 与第三方 Agent 用同一套工具，只换调用方</td></tr>
+<tr><th>「执行后：运行证据返回」</th><td>逐层比对报告、能力链路、评测集结果就是证据；Agent 据此决定验收或继续迭代</td></tr>
+<tr><th>「明确 DevEco Code 专业开发定位」</th><td>模型调试属于专业工程任务（改模型、换量化、改 ArkTS 调用），正好是 DevEco Code 的场景；通用办公 Agent 不需要这一层</td></tr>
+<tr><th>规划重点 · 23「DevEco Code / Studio 开放 MCP、Skill」</th><td>本方向是这个点的一个具体案例：先开放一个可验证的工程能力，而不是只开放文件读写</td></tr>
+</tbody></table></div>
+<h3>对规划的两个提醒</h3>
+<ul>
+<li><b>边界要写清。</b>规划问「Studio 如何保持工程价值，并与 DevEco Code 明确职责与开放边界」。建议：Studio 负责可视化与深挖，DevEco Code 与第三方 Agent 负责执行，CLI / MCP 是两者共用的边界。</li>
+<li><b>26X 基线。</b>规划写明 DevEco Code CLI 已落地、GUI 落地中。本方向只依赖 CLI / MCP 形态，不依赖 GUI，因此可以不等 GUI 完成。</li>
+</ul>
+<p class="note">来源：analysis/overall-planning（27X 整体体验规划，内部材料）中的「ADE、IDE 与 Agent」分层与「DevEco Code 定位建议」。</p>
+</section>
+
+<section>
+<h2 id="agent-api">08　给 Agent 的接口<small>草案，命名待与 DevEco CLI 团队对齐</small></h2>
+<pre><code># 第一层：模型
+deveco model inspect  receipt_ocr.ms --json                     # 结构、算子分布、精度、源码映射
+deveco model run      receipt_ocr.ms --device Mate80Pro --cu npu --input in.npy --dump-intermediates
+deveco model compare  receipt_ocr_int8.ms --ref ref.intermediates --device Mate80Pro --cu npu \
+                      --metric psnr --gate "psnr>=30" --report out/compare.html
+
+# 第二层：能力
+deveco capability trace   ReceiptOCR --device Mate80Pro --duration 60s     # 录完整链路
+deveco capability capture ReceiptOCR --event 10:42:07.118 --to evalset/     # 错例存为样本
+deveco capability eval    ReceiptOCR --set evalset/receipt-202611 --model receipt_ocr_int8.ms
+deveco intent replay      RecordExpense --utterances utterances.txt          # 系统智能体调意图回放
+
+# MCP 工具（同名能力）
+model.inspect / model.run / model.compare / capability.trace / capability.capture / capability.eval / intent.replay</code></pre>
+<p class="note">设计原则：每个命令都返回机器可读的 JSON（给 Agent）和一份可打开的报告（给人）；<code>--gate</code> 让同一条命令既能本地用，也能直接作为流水线门禁。</p>
+</section>
+
+<section>
+<h2 id="plan">10　落地节奏与依赖<small>建议，待评估</small></h2>
+<div class="tw"><table>
+<thead><tr><th>阶段</th><th>范围</th><th>为什么先做</th><th>依赖</th></tr></thead>
+<tbody>
+<tr><th>P0 · CLI 先行</th><td><code>deveco model inspect / run / compare</code> + HTML 报告；Linux 可跑</td><td>成本最低、Agent 立刻能用；报告即 GUI 的雏形</td><td>MindSpore Lite / CANN 中间值导出接口</td></tr>
+<tr><th>P1 · IDE 查看器</th><td>DevEco Studio 内打开比对报告；结构图、同步点、热力图、源码回溯</td><td>给毛总演示时最直观；对齐 Apple</td><td>转换工具保留源码映射</td></tr>
+<tr><th>P2 · 能力追踪</th><td>推理事件采集、能力泳道、错例捕获进评测集、<code>capability eval</code></td><td>真正的差异点；把 ArkTS / ArkUI 拉进链路</td><td>运行时埋点；Profiler 团队边界</td></tr>
+<tr><th>P3 · 系统智能体</th><td>意图调用链路、话术回放、意图描述诊断</td><td>和「系统即 AI」的判断最吻合</td><td>HMAF / 小艺侧开放调用日志</td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2 id="qa">11　汇报预判追问</h2>
+<div class="qa"><div class="q">这和 Profiler 智慧调优、CodeGenie 有什么区别，会不会重复？</div><div class="a">智慧调优管 App 性能（冷启动、丢帧、内存），不看模型数值；本方案管「能力结果对不对、模型换了还准不准」。建议推理耗时泳道复用 Profiler 的采集，数值比对和能力追踪是新增。</div></div>
+<div class="qa"><div class="q">有多少开发者真的在用端侧模型？值得做吗？</div><div class="a">目前缺数据，需要补：上架应用中使用 MindSpore Lite / CANN 的数量、头部应用名单。另一面，系统智能体调用应用意图是所有接入 HMAF 的应用都会遇到的，第二层的意图部分受众更广。</div></div>
+<div class="qa"><div class="q">屏蔽 IDE 底座，那 IDE 还做什么？</div><div class="a">IDE 变成深挖时的查看器和演示入口。能力先在 CLI / MCP 落地，Agent 和流水线先用起来；GUI 读同一份报告，不重复实现。</div></div>
+<div class="qa"><div class="q">Apple 已经做了，我们的优势在哪？</div><div class="a">两点：Apple 的调试对象是模型文件，我们是应用能力，并且覆盖系统智能体调用应用的那一侧；Apple 的 Debugger 是纯 GUI，我们一开始就 Agent 原生，能进 Linux 流水线。</div></div>
+<div class="qa"><div class="q">系统模型（小艺）不归开发者调，第二层的意图部分能做什么？</div><div class="a">开发者能改的是意图描述、参数约束和示例；工具要做的是让他看到系统模型怎么理解了这些描述，并能批量回放验证。是否开放调用日志，需要和 HMAF 团队确认。</div></div>
+</section>

@@ -1,0 +1,1170 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>33 · 端侧模型调试台：以应用能力为对象 · DevEco</title>
+<meta name="description" content="对标 Apple Core AI Debugger：在鸿蒙 IDE 里以应用能力为对象调试端侧模型；同一套能力以 DevEco CLI / MCP 开放给 Agent。">
+<link rel="stylesheet" href="../../deveco-intui-kit/src/tokens.css">
+<link rel="stylesheet" href="../../site/launcher.css">
+<link rel="stylesheet" href="../../design-system/tokens/index.css">
+<style>
+:root{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
+[data-system] a,[data-system] a:hover{text-decoration:none}
+.mast h1 small{font-size:13px;font-weight:400;color:var(--ui-fg-info);margin-left:10px;letter-spacing:0}
+
+/* ---------- 页面外壳 ---------- */
+.md-intro{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 18px}
+.md-intro > div{background:var(--ui-editor-bg);border-radius:16px;padding:14px 16px}
+.md-intro b{display:block;font-size:13px;font-weight:600;margin-bottom:4px;color:var(--ui-fg)}
+.md-intro span{display:block;font-size:12.5px;line-height:19px;color:var(--ui-fg-info)}
+.md-scenebar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.md-scenebar .md-hint{font-size:12.5px;color:var(--ui-fg-info)}
+.md-stage{border-radius:18px;padding:18px;background:var(--surface-canvas);overflow-x:auto}
+.md-caption{margin:12px 4px 0;font-size:12.5px;line-height:20px;color:var(--ui-fg-info)}
+.md-caption b{color:var(--ui-fg);font-weight:600}
+
+/* ---------- 窗口内部（全部走 Token） ---------- */
+.md-win{min-height:740px;min-width:1320px}
+.de-bottom-pane__bar{white-space:nowrap}
+.de-bottom-pane__bar .de-chip{flex:none}
+.md-body{flex:1;min-width:0;display:flex}
+.md-body[hidden]{display:none}
+.md-col{flex:1;min-width:0;display:flex;flex-direction:column}
+.md-row{display:flex;align-items:center;gap:8px;min-width:0}
+.md-grow{flex:1;min-width:0}
+.md-sub{font-size:12px;color:var(--text-secondary)}
+.md-mono{font-family:var(--font-mono);font-size:12px;font-variant-numeric:tabular-nums}
+.md-sec{padding:12px 14px;border-bottom:1px solid var(--line)}
+.md-sec:last-child{border-bottom:0}
+.md-sec h4{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--text-primary)}
+.md-kv{display:grid;grid-template-columns:84px 1fr;gap:4px 8px;font-size:12px;line-height:18px}
+.md-kv dt{color:var(--text-tertiary)}
+.md-kv dd{margin:0;color:var(--text-primary);min-width:0;overflow-wrap:anywhere}
+.md-dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none;background:var(--text-tertiary)}
+.md-dot[data-lv="ok"]{background:var(--color-success)}
+.md-dot[data-lv="mid"]{background:var(--color-warning)}
+.md-dot[data-lv="bad"]{background:var(--color-error)}
+.md-nav-meta{font-style:normal;margin-left:auto;font-family:var(--font-mono);font-size:11px;color:var(--text-tertiary);font-variant-numeric:tabular-nums;flex:none}
+.de-nav__item > .md-dot,.de-nav__item > .md-nav-meta{flex:none;overflow:visible}
+.de-nav__item > .md-dot{width:8px;height:8px;margin-right:2px}
+.de-nav__item{gap:6px}
+
+/* 代码行内能力提示（Code Lens） */
+.md-lens{display:inline-flex;align-items:center;gap:6px;margin-left:12px;padding:0 8px;height:20px;border-radius:10px;background:color-mix(in srgb,var(--surface-primary) 10%,transparent);color:var(--text-link);font-family:var(--font-ui);font-size:12px;cursor:pointer;white-space:nowrap}
+.md-lens .de-svg-icon{width:12px;height:12px}
+
+/* 底部面板：三个视图互斥，固定高度内滚 */
+/* .md-bpane height set with swimlane chrome */
+.md-bview{flex:1;min-height:0;overflow:auto}
+.md-bview[hidden]{display:/* 能力链路泳道 chrome —— 网格/标签/刻度对齐 pto swimlane/.sw-grid；
+   任务条本身复用 pto-design-system patterns/swimlane-task（canvas，禁止 DOM 重画条） */
+.md-sw{--sw-label-w:196px;--sw-row-h:30px;--sw-bar-h:18px;position:relative;display:grid;grid-template-columns:var(--sw-label-w) minmax(0,1fr);grid-template-rows:46px auto;margin:8px 10px 6px;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--surface-editor);font-size:12px}
+.md-sw__head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 12px 0 14px;font-weight:600;color:var(--text-primary);background:var(--surface-window);border-right:1px solid var(--line);border-bottom:1px solid var(--line);white-space:nowrap}
+.md-sw__head small{font-weight:400;font-size:10px;color:var(--text-tertiary)}
+.md-sw__time{position:relative;overflow:hidden;background:var(--surface-window);border-bottom:1px solid var(--line)}
+.md-sw__tick{position:absolute;top:0;bottom:0;width:1px;background:color-mix(in srgb,var(--text-primary) 22%,transparent)}
+.md-sw__tick[data-minor]{top:18px;bottom:8px;background:var(--line)}
+.md-sw__tl,.md-sw__ts{position:absolute;white-space:nowrap;font-family:var(--font-mono);font-variant-numeric:tabular-nums;padding-left:5px}
+.md-sw__tl{top:6px;font-size:12px;font-weight:600;color:var(--text-primary)}
+.md-sw__ts{top:25px;font-size:10px;color:var(--text-secondary)}
+.md-sw__labels{background:var(--surface-sidebar);border-right:1px solid var(--line)}
+.md-sw__lane{position:relative;display:flex;align-items:center;gap:8px;width:100%;height:var(--sw-row-h);padding:0 10px 0 14px;border:0;border-bottom:1px solid var(--line);background:transparent;font:inherit;text-align:left;cursor:pointer;transition:background 120ms ease}
+.md-sw__lane:last-child{border-bottom:0}
+.md-sw__lane::before{content:"";position:absolute;left:0;top:5px;bottom:5px;width:2px;border-radius:999px;background:transparent;transition:background 120ms ease}
+.md-sw__lane:hover{background:var(--surface-hover)}
+.md-sw__lane:hover::before,.md-sw__lane[aria-pressed="true"]::before{background:var(--surface-primary)}
+.md-sw__lane[aria-pressed="true"]{background:color-mix(in srgb,var(--surface-primary) 14%,transparent)}
+.md-sw__lane:focus-visible{outline:2px solid var(--surface-primary);outline-offset:-2px}
+.md-sw__name{flex:1;min-width:0;font-size:12px;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.md-sw__lane[data-err] .md-sw__name{color:var(--color-error)}
+.md-sw__count{flex:none;font-family:var(--font-mono);font-size:10px;color:var(--text-tertiary);font-variant-numeric:tabular-nums}
+.md-sw__main{position:relative}
+.md-sw__row{position:relative;height:var(--sw-row-h);border-bottom:1px solid var(--line)}
+.md-sw__row:last-child{border-bottom:0}
+.md-sw__grid{position:absolute;top:0;bottom:0;width:1px;background:color-mix(in srgb,var(--line) 70%,transparent);pointer-events:none}
+.md-sw__canvas{display:block;width:100%;height:100%;cursor:pointer}
+.md-sw__canvas.is-hovered{filter:brightness(1.08)}
+.md-sw__canvas.is-dimmed{opacity:.22;filter:saturate(.75)}
+.md-sw__overlay{position:absolute;inset:0;pointer-events:none;z-index:3}
+.md-sw__marker{position:absolute;top:0;bottom:0;width:1px;background:color-mix(in srgb,var(--color-error) 55%,transparent)}
+.md-sw__flag{position:absolute;top:26px;padding:1px 8px;border-radius:999px;font-size:10px;line-height:14px;white-space:nowrap;color:var(--color-error);background:color-mix(in srgb,var(--color-error) 12%,var(--surface-window));border:1px solid color-mix(in srgb,var(--color-error) 40%,transparent);z-index:3}
+.md-sw-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 10px 8px}
+.md-sw-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:999px;background:color-mix(in srgb,var(--surface-primary) 10%,transparent);border:1px solid color-mix(in srgb,var(--surface-primary) 30%,transparent);color:var(--text-primary);font-size:10.5px;font-family:var(--font-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.md-sw-key{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--text-secondary);white-space:nowrap}
+.md-sw-key i,.md-mm__sw{display:inline-block;width:12px;height:8px;border-radius:2px;flex:none;background:var(--k,var(--surface-primary))}
+[data-k="ev"]{--k:var(--de-ai-orchid)} [data-k="ets"]{--k:var(--surface-primary)} [data-k="model"]{--k:var(--de-ai-violet)} [data-k="ui"]{--k:var(--color-success)} [data-k="op"]{--k:var(--de-ai-violet)} [data-k][data-err]{--k:var(--color-error)}
+.md-sw__lane[data-opsub]{padding-left:28px}
+.md-sw__lane[data-opsub] .md-sw__name{font-weight:500;font-family:var(--font-mono);font-size:11px}
+.md-sw-expand{margin:0 10px 8px;font-size:12px}
+.md-bpane{height:360px;min-height:360px}
+
+/* pto swimlane-task tooltip（pattern.css → DevEco token） */
+.pto-swimlane-task-tooltip{position:absolute;display:none;z-index:12;min-width:220px;max-width:340px;padding:8px 10px;border:1px solid var(--border-control);border-radius:8px;background:var(--surface-menu);color:var(--text-primary);box-shadow:var(--shadow-popover);pointer-events:none;font-family:var(--font-ui);font-size:12px}
+.pto-swimlane-task-tooltip.is-visible{display:block;animation:pto-swimlane-tooltip-in .1s ease}
+.pto-swimlane-task-tooltip__title{margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--line);color:var(--text-primary);font-family:var(--font-mono);font-size:12px;font-weight:700}
+.pto-swimlane-task-tooltip__row{display:flex;justify-content:space-between;gap:16px;line-height:1.5}
+.pto-swimlane-task-tooltip__key{color:var(--text-tertiary);font-size:12px;letter-spacing:.05em;text-transform:uppercase}
+.pto-swimlane-task-tooltip__value{color:var(--text-primary);font-family:var(--font-mono);text-align:right}
+.pto-swimlane-task-tooltip__value.is-bad{color:var(--color-error)}
+.pto-swimlane-task-tooltip__value.is-warn{color:var(--color-warning)}
+.pto-swimlane-task-tooltip__value.is-ok{color:var(--color-success)}
+@keyframes pto-swimlane-tooltip-in{from{opacity:0;transform:translateY(2px)}to{opacity:1;transform:translateY(0)}}
+
+ror)}
+
+/* 左栏「AI 能力」导图：能力 → 链路各段（与泳道同色同序） */
+.md-mm{position:relative;margin:0 0 6px 17px;padding:2px 0 0 12px}
+.md-mm[hidden]{display:none}
+.md-mm::before{content:"";position:absolute;left:0;top:0;bottom:11px;width:1px;background:var(--line)}
+.md-mm__node{position:relative;display:flex;align-items:center;gap:6px;width:100%;height:22px;padding:0 6px;border:0;border-radius:4px;background:transparent;font:inherit;font-size:12px;color:var(--text-secondary);text-align:left;cursor:pointer}
+.md-mm__node::before{content:"";position:absolute;left:-12px;top:50%;width:10px;height:1px;background:var(--line)}
+.md-mm__node:hover{background:var(--surface-hover);color:var(--text-primary)}
+.md-mm__node[aria-pressed="true"]{background:color-mix(in srgb,var(--surface-primary) 14%,transparent);color:var(--text-primary)}
+.md-mm__node[data-err]{color:var(--color-error)}
+.md-mm__name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.md-mm__dur{flex:none;font-style:normal;font-family:var(--font-mono);font-size:10.5px;color:var(--text-tertiary);font-variant-numeric:tabular-nums}
+
+/* 表格 */
+.md-table{width:100%;border-collapse:collapse;font-size:12px}
+.md-table th{font-weight:500;color:var(--text-tertiary);text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.md-table td{padding:6px 10px;border-bottom:1px solid var(--line);color:var(--text-primary);white-space:nowrap;font-variant-numeric:tabular-nums}
+.md-table tr[data-sel="true"] td{background:var(--surface-tree-selected)}
+.md-table tr[data-pick] {cursor:pointer}
+.md-table tr[data-pick]:hover td{background:var(--surface-hover)}
+.md-table .md-num{font-family:var(--font-mono);text-align:right}
+.md-table td.md-best{font-weight:600}
+
+/* 结构图：算子节点 + 数据流 */
+.md-graph{flex:1;min-height:0;overflow:auto;padding:14px 18px;background:var(--surface-editor)}
+.md-module{position:relative;margin:0 0 14px;padding:26px 12px 12px;border-radius:10px;background:var(--surface-window);border:1px solid var(--line)}
+.md-module > .md-module-name{position:absolute;left:12px;top:6px;font-family:var(--font-mono);font-size:11px;color:var(--text-tertiary)}
+.md-module[data-hot="true"]{background:color-mix(in srgb,var(--color-error) 8%,var(--surface-window));border-color:color-mix(in srgb,var(--color-error) 35%,var(--line))}
+.md-module[data-hot="true"] > .md-module-name{color:var(--color-error)}
+.md-ops{display:flex;flex-wrap:wrap;gap:10px 0;align-items:stretch}
+.md-op{position:relative;display:inline-flex;flex-direction:column;justify-content:center;gap:2px;min-width:132px;min-height:52px;margin-right:28px;padding:6px 10px;border-radius:6px;background:var(--surface-field);color:var(--text-primary);font:inherit;font-family:var(--font-mono);font-size:11.5px;text-align:left;cursor:pointer;border:1px solid var(--line)}
+.md-op + .md-op::before{content:"";position:absolute;left:-22px;top:50%;width:20px;height:2px;background:var(--line)}
+.md-op + .md-op::after{content:"";position:absolute;left:-6px;top:calc(50% - 3px);width:0;height:0;border-top:4px solid transparent;border-bottom:4px solid transparent;border-left:5px solid var(--text-tertiary)}
+.md-op[data-sel="true"]{border-color:var(--surface-primary);background:color-mix(in srgb,var(--surface-primary) 10%,var(--surface-field));box-shadow:0 0 0 1px var(--surface-primary)}
+.md-op__top{display:flex;align-items:center;gap:6px;font-weight:600}
+.md-op__meta{font-size:10px;color:var(--text-tertiary);line-height:1.35}
+.md-op[data-lv="bad"]{border-color:color-mix(in srgb,var(--color-error) 50%,var(--line))}
+.md-sw__lane[data-opsub]{padding-left:28px}
+.md-sw__lane[data-opsub] .md-sw__name{font-weight:500;font-family:var(--font-mono);font-size:11px}
+.md-op small{font-family:var(--font-mono);font-size:10.5px;color:var(--text-tertiary)}
+
+/* 张量热力图 */
+.md-heat{display:grid;grid-template-columns:1fr;gap:8px}
+.md-heat figure{margin:0}
+.md-heat figcaption{display:flex;justify-content:space-between;font-size:11.5px;color:var(--text-secondary);margin-bottom:4px}
+.md-heat canvas{display:block;width:100%;height:56px;border-radius:4px;background:var(--surface-field)}
+.md-metric{display:grid;grid-template-columns:1fr auto;gap:3px 8px;font-size:12px}
+.md-metric span:nth-child(odd){color:var(--text-tertiary)}
+.md-metric span:nth-child(even){font-family:var(--font-mono);text-align:right;font-variant-numeric:tabular-nums}
+.md-metric [data-cur="true"]{color:var(--text-primary);font-weight:600}
+.md-sum-btn{appearance:none;border:0;background:transparent;padding:2px 6px;border-radius:6px;font:inherit;font-size:12.5px;color:var(--text-secondary,var(--color-text-secondary,inherit));cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:4px}
+.md-sum-btn:hover{color:var(--text-primary);background:var(--surface-hover)}
+.md-sum-btn:focus-visible{outline:2px solid var(--surface-primary);outline-offset:2px}
+.md-mod-head{padding:8px 10px 2px;font-size:12px;opacity:.8}
+
+/* AI 建议卡 */
+.md-ai{border-radius:10px;padding:10px 12px;background:var(--de-ai-tint,var(--surface-selected));font-size:12.5px;line-height:19px;color:var(--text-primary)}
+.md-ai header{display:flex;align-items:center;gap:6px;font-weight:600;margin-bottom:4px;color:var(--de-ai-ink,var(--text-link))}
+.md-ai .md-row{margin-top:8px;flex-wrap:wrap}
+
+/* 收据缩略图（canvas 模拟真机截图） */
+.md-shot{display:flex;gap:10px}
+.md-shot canvas{width:96px;height:128px;border-radius:8px;flex:none;background:var(--surface-field)}
+
+/* Agent 场景 */
+.md-chat-wide{max-width:860px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.md-term{font-family:var(--font-mono);font-size:11.5px;line-height:1.55;white-space:pre-wrap;color:var(--text-secondary)}
+.md-tools li{display:flex;gap:8px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--line);font-size:12px}
+.md-tools li:last-child{border-bottom:0}
+.md-tools code{font-family:var(--font-mono);font-size:11.5px;color:var(--text-primary);flex:none}
+.md-tools span{color:var(--text-secondary)}
+.md-tools{list-style:none;margin:0;padding:0}
+
+.md-hide{display:none !important}
+@media (max-width:1100px){.md-intro{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-home" viewBox="0 0 16 16"><path d="M9.5 3.5 5 8l4.5 4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 16 16"><path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" fill="none"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 16 16"><path d="M4 1.8h5.2L12.5 5v9.2H4z M9 1.8V5h3.5" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" fill="none"/></symbol>
+</defs></svg>
+
+<div class="page">
+  <header class="mast">
+    <h1>端侧模型调试台：以应用能力为对象<small>33 · 对标 Apple Core AI Debugger · 鸿蒙 HDesign 2.0</small></h1>
+    <span class="grow"></span>
+    <a class="tbtn" href="../../index.html"><svg><use href="#i-home"/></svg><span>返回启动页</span></a>
+    <a class="tbtn" href="../../analysis/core-ai-debugger/index.html"><svg><use href="#i-doc"/></svg><span>研究与设计方向</span></a>
+    <button type="button" class="tbtn" id="theme-btn"><svg><use href="#i-moon"/></svg><span id="theme-label">深色</span></button>
+  </header>
+
+  <div class="md-intro">
+    <div><b>要解决什么</b><span>应用里的 AI 功能出错时，开发者分不清是模型本身、量化转换、NPU 执行，还是 ArkTS 前后处理的问题。鸿蒙现在只有命令行的转换和 benchmark 工具，只能比最终输出，看不到每一个算子。</span></div>
+    <div><b>和 Core AI Debugger 的区别</b><span>Apple 的调试对象是一个模型文件。这里的调试对象是应用的一项能力：从 ArkUI 事件、ArkTS 预处理、模型推理（可下钻算子）、后处理到界面渲染，以及系统智能体调用应用意图的那一次。出问题的那次推理可以一键带进逐算子比对。</span></div>
+    <div><b>不打开 IDE 也能用</b><span>能力追踪、模型比对、评测都做成 <code>deveco model</code> 命令和 MCP 工具，Claude Code、Codex 可以直接调用，在 Linux 流水线里也能跑。IDE 只是查看结果的一个入口。</span></div>
+  </div>
+
+  <div class="md-scenebar">
+    <div class="de-segmented" role="tablist" aria-label="场景" data-system="harmony" data-theme="light" id="scene-tabs">
+      <button type="button" class="de-segmented__item" aria-selected="true" data-scene="trace">① 能力追踪 · IDE</button>
+      <button type="button" class="de-segmented__item" aria-selected="false" data-scene="compare">② 模型比对 · IDE</button>
+      <button type="button" class="de-segmented__item" aria-selected="false" data-scene="agent">③ Agent 调用 · 不开 IDE</button>
+    </div>
+    <span class="md-hint" id="scene-hint">在真机上复现一次识别错误；点选推理泳道可展开算子子泳道。</span>
+  </div>
+
+  <div class="md-stage" id="stage" data-system="harmony" data-theme="light">
+    <section class="de-window md-win">
+      <header class="de-titlebar">
+        <span class="de-titlebar__mark">S</span>
+        <div class="de-titlebar__group">
+          <button type="button" class="de-titlebar__pill">SmartLedger</button>
+          <button type="button" class="de-titlebar__pill"><svg class="de-svg-icon de-svg-icon--s" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#nu-vcs-branch"/></svg> feat/receipt-int8</button>
+        </div>
+        <span class="de-titlebar__spacer"></span>
+        <div class="de-titlebar__group">
+          <button type="button" class="de-titlebar__pill"><svg class="de-svg-icon de-svg-icon--s" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-ic-ide-设备运行"/></svg> Mate 80 Pro · 真机 · NPU</button>
+          <button type="button" class="de-titlebar__pill"><svg class="de-svg-icon de-svg-icon--s" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-ic-ide-ai填充"/></svg> 记录模型调试信息：开</button>
+        </div>
+        <span class="de-titlebar__spacer"></span>
+        <div class="de-window__controls" aria-hidden="true">
+          <button type="button" tabindex="-1"><svg class="de-svg-icon" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-工具栏-ic-ide-build"/></svg></button>
+          <button type="button" tabindex="-1"><svg class="de-svg-icon" style="color:var(--color-success)" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-工具栏-ic-ide-play"/></svg></button>
+          <button type="button" tabindex="-1"><svg class="de-svg-icon" style="color:var(--color-success)" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-工具栏-ic-ide-debug"/></svg></button>
+        </div>
+      </header>
+
+      <div class="de-window__body">
+        <nav class="de-stripe" aria-label="侧边工具条">
+          <button type="button" class="de-icon-button de-icon-button--m" aria-label="Project"><svg class="de-svg-icon" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-工具栏-ic-ide-folder"/></svg></button>
+          <button type="button" class="de-icon-button de-icon-button--m" aria-label="AI 能力" data-go="trace" aria-pressed="true"><svg class="de-svg-icon" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-调优-ic-ide-arkui"/></svg></button>
+          <button type="button" class="de-icon-button de-icon-button--m" aria-label="模型调试台" data-go="compare"><svg class="de-svg-icon" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-ic-ide-hierarchy"/></svg></button>
+          <button type="button" class="de-icon-button de-icon-button--m" aria-label="Agent" data-go="agent"><svg class="de-svg-icon" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-工具栏-ic-ide-terminal"/></svg></button>
+        </nav>
+
+        <!-- ===================== 场景 ①：能力追踪 ===================== -->
+        <div class="md-body" data-pane="trace">
+          <aside class="de-nav" aria-label="AI 能力" style="width:232px">
+            <div class="de-toolbar" style="padding:0 6px;min-height:36px;background:transparent">
+              <span class="de-toolbar__title">AI 能力</span>
+              <span class="de-toolbar__spacer"></span>
+              <span class="de-tag">4</span>
+            </div>
+            <div class="de-nav__label">应用自带模型</div>
+            <button type="button" class="de-nav__item" aria-current="page" data-cap="ocr"><i class="md-dot" data-lv="bad"></i><span class="de-nav__text">票据识别 ReceiptOCR</span><i class="md-nav-meta">.ms</i></button>
+            <div class="md-mm" data-mm="ocr" hidden></div>
+            <button type="button" class="de-nav__item" data-cap="sr"><i class="md-dot" data-lv="ok"></i><span class="de-nav__text">图片超分（Core Vision Kit）</span><i class="md-nav-meta">系统</i></button>
+            <div class="md-mm" data-mm="sr" hidden></div>
+            <div class="de-nav__label">被系统智能体调用</div>
+            <button type="button" class="de-nav__item" data-cap="intent"><i class="md-dot" data-lv="mid"></i><span class="de-nav__text">意图 · 记一笔 RecordExpense</span><i class="md-nav-meta">小艺</i></button>
+            <div class="md-mm" data-mm="intent" hidden></div>
+            <button type="button" class="de-nav__item" data-cap="query"><i class="md-dot" data-lv="ok"></i><span class="de-nav__text">意图 · 查账单 QueryBill</span><i class="md-nav-meta">小艺</i></button>
+            <div class="md-mm" data-mm="query" hidden></div>
+          </aside>
+
+          <div class="md-col">
+            <div class="de-tabs" role="tablist">
+              <div class="de-tab" data-selected="true"><button type="button" role="tab" class="de-tab__main" aria-selected="true"><span class="de-tree__badge">A</span> <span id="cap-file">ReceiptScanPage.ets</span></button></div>
+            </div>
+            <div class="de-code-editor" style="flex:1;min-height:0" id="cap-code"></div>
+
+            <section class="de-bottom-pane md-bpane" aria-label="AI 能力面板">
+              <div class="de-bottom-pane__bar">
+                <div class="md-row" style="gap:6px">
+                  <button type="button" class="de-chip" aria-pressed="true" data-bview="lanes">能力链路</button>
+                  <button type="button" class="de-chip" aria-pressed="false" data-bview="events">推理事件 <span id="cap-count">23</span></button>
+                  <button type="button" class="de-chip" aria-pressed="false" data-bview="eval">评测集</button>
+                </div>
+                <button type="button" class="md-sum-btn" id="cap-summary" data-bview="events" title="查看推理事件与耗时">ReceiptOCR · P50 38 ms · 2 次结果被用户手动改过</button>
+              </div>
+              <div class="md-bview" id="lanes"></div>
+              <div class="md-bview" style="padding:0 4px 6px" id="evwrap" hidden>
+                <table class="md-table" id="events"></table>
+              </div>
+              <div class="md-bview" id="bv-eval" style="padding:4px 6px 8px" hidden></div>
+            </section>
+          </div>
+
+          <aside class="de-aside" aria-label="本次推理现场" style="width:300px" id="cap-aside"></aside>
+        </div>
+
+        <!-- ===================== 场景 ②：模型比对 ===================== -->
+        <div class="md-body" data-pane="compare" hidden>
+          <aside class="de-nav" aria-label="同步点" style="width:250px">
+            <div class="de-toolbar" style="padding:0 6px;min-height:36px;background:transparent">
+              <span class="de-toolbar__title">同步点</span>
+              <span class="de-toolbar__spacer"></span>
+              <span class="de-tag" id="sp-count">0</span>
+            </div>
+            <div class="de-chip-row" style="padding:0 6px 8px">
+              <button type="button" class="de-chip" aria-pressed="false" data-sort="sim">按相似度（本方案）</button>
+              <button type="button" class="de-chip" aria-pressed="true" data-sort="op">按执行顺序（截图同款）</button>
+            </div>
+            <div id="sp-list"></div>
+          </aside>
+
+          <div class="md-col">
+            <div class="de-toolbar" style="gap:10px;flex-wrap:nowrap">
+              <span class="de-tag">A</span><span class="md-sub" style="white-space:nowrap">Mate 80 Pro · NPU · receipt_ocr_int8.ms</span>
+              <span class="de-tag">B</span><span class="md-sub" style="white-space:nowrap">参考 · PyTorch fp32 中间值</span>
+              <span class="de-toolbar__spacer"></span>
+              <span class="md-sub">指标</span>
+              <span class="de-select" style="width:150px"><select id="metric" aria-label="比对指标">
+                <option value="psnr">PSNR (dB)</option><option value="mae">MAE</option><option value="mse">MSE</option><option value="maxabs">Max Abs Error</option><option value="mrel">Mean Relative</option>
+              </select></span>
+            </div>
+            <div class="md-graph" id="graph"></div>
+            <div class="de-splitter de-splitter--h" role="separator" aria-orientation="horizontal" aria-label="调整高度"></div>
+            <section class="de-bottom-pane" style="min-height:196px;border-top:0">
+              <div class="de-bottom-pane__bar">
+                <div class="md-row" style="gap:6px">
+                  <button type="button" class="de-chip" aria-pressed="true" data-code="py">模型源码 · receipt_ocr.py</button>
+                  <button type="button" class="de-chip" aria-pressed="false" data-code="ets">调用处 · ReceiptScanPage.ets</button>
+                </div>
+                <span class="md-sub" id="src-crumb"></span>
+              </div>
+              <div class="de-code-editor" id="src-code" style="flex:1;padding:4px 0"></div>
+            </section>
+          </div>
+
+          <aside class="de-aside" aria-label="检查器" style="width:316px;overflow:auto" id="inspector"></aside>
+        </div>
+
+        <!-- ===================== 场景 ③：Agent 调用 ===================== -->
+        <div class="md-body" data-pane="agent" hidden>
+          <aside class="de-nav" aria-label="会话" style="width:216px">
+            <div class="de-nav__label">今天</div>
+            <button type="button" class="de-nav__item" aria-current="page"><span class="de-nav__text">票据模型 int8 夜间调优</span></button>
+            <button type="button" class="de-nav__item"><span class="de-nav__text">记一笔意图：金额参数抽取回归</span></button>
+            <div class="de-nav__label">2026/11/24</div>
+            <button type="button" class="de-nav__item"><span class="de-nav__text">接入 deveco model 到 CI 门禁</span></button>
+          </aside>
+
+          <div class="de-chat-main">
+            <div class="de-chat-header">
+              <strong style="font-size:13px">票据模型 int8 夜间调优</strong>
+              <span class="md-row">
+                <span class="de-tag">Claude Code · 终端</span>
+                <span class="de-ai-status" data-state="done" style="color:var(--color-success)"><svg class="de-svg-icon de-svg-icon--s" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-ic-ide-ok"/></svg>已完成 · 用时 3 h 12 m</span>
+              </span>
+            </div>
+            <div class="de-chat-feed">
+              <div class="md-chat-wide">
+                <div class="de-chat-bubble de-chat-bubble--user">把票据识别模型压到 int8，体积越小越好，但每个同步点 PSNR 不低于 30 dB，评测集准确率不能比 fp16 掉超过 0.5%。在 Mate 80 Pro 上跑，明早给我结论，不用回来问我。</div>
+
+                <details class="de-tool-call">
+                  <summary class="de-tool-call__trigger"><svg class="de-svg-icon de-svg-icon--s" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-ic-ide-skill"/></svg><span class="de-tool-call__title">skill</span><span class="de-tool-call__sub">harmony-model-tuning · 读取团队规则与评测集位置</span><span class="de-tool-call__dur">0.4 s</span></summary>
+                  <div class="de-tool-call__body md-term">rules: evalset=evalset/receipt-202611 (148 条，含 2 条今天从真机捕获的错例)
+gate:  psnr_min=30dB  acc_drop_max=0.5%  device=Mate80Pro/npu</div>
+                </details>
+
+                <details class="de-tool-call">
+                  <summary class="de-tool-call__trigger"><svg class="de-svg-icon de-svg-icon--s" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-工具栏-ic-ide-terminal"/></svg><span class="de-tool-call__title">bash</span><span class="de-tool-call__sub">deveco model compare receipt_ocr_int8.ms --ref ref.intermediates --device Mate80Pro --cu npu --json</span><span class="de-tool-call__dur">41 s</span></summary>
+                  <div class="de-tool-call__body md-term">{"syncPoints":112,"red":4,"yellow":2,
+ "worst":[{"op":"neck.fpn.conv3","psnr":18.4},{"op":"neck.fpn.conv2","psnr":21.7},{"op":"neck.fpn.conv1","psnr":24.9}],
+ "report":"out/compare-0412.html"}</div>
+                </details>
+
+                <details class="de-tool-call">
+                  <summary class="de-tool-call__trigger"><svg class="de-svg-icon de-svg-icon--s" aria-hidden="true"><use href="../../design-system/icons/sprite.svg#hm-工具栏-ic-ide-terminal"/></svg><span class="de-tool-call__title">mcp</span><span class="de-tool-call__sub">deveco.capability.eval  ReceiptOCR × 4 个量化方案 × 148 条样本</span><span class="de-tool-call__dur">2 h 47 m</span></summary>
+                  <div class="de-tool-call__body md-term">逐个方案：转换 → 推到真机 → 跑 ArkTS 前后处理 + 推理 → 和标注比 → 和参考比逐层 PSNR</div>
+                </details>
+
+                <div class="de-chat-bubble">
+                  <p style="margin:0 0 8px">结论：用<strong>方案 C</strong>。只有 neck.fpn 模块的 3 层卷积在 int8 下误差大，把这 3 层留在 fp16，其余 int8。体积比 fp16 小 46%，满足你给的两条门槛。</p>
+                  <table class="md-table" style="margin:4px 0 8px">
+                    <thead><tr><th>方案</th><th class="md-num">体积</th><th class="md-num">P50 时延</th><th class="md-num">最差同步点 PSNR</th><th class="md-num">评测准确率</th><th>门槛</th></tr></thead>
+                    <tbody>
+                      <tr><td>A · 全 fp16（基线）</td><td class="md-num">11.8 MB</td><td class="md-num">52 ms</td><td class="md-num">41.2 dB</td><td class="md-num">97.3%</td><td>基线</td></tr>
+                      <tr><td>B · 全 int8</td><td class="md-num">6.1 MB</td><td class="md-num">34 ms</td><td class="md-num" style="color:var(--color-error)">18.4 dB</td><td class="md-num" style="color:var(--color-error)">94.6%</td><td><span class="md-dot" data-lv="bad"></span> 不通过</td></tr>
+                      <tr data-sel="true"><td class="md-best">C · int8 + 3 层 fp16</td><td class="md-num md-best">6.4 MB</td><td class="md-num md-best">36 ms</td><td class="md-num md-best">31.6 dB</td><td class="md-num md-best">97.0%</td><td><span class="md-dot" data-lv="ok"></span> 通过</td></tr>
+                      <tr><td>D · int8 + 6 层 fp16</td><td class="md-num">7.2 MB</td><td class="md-num">39 ms</td><td class="md-num">35.0 dB</td><td class="md-num">97.2%</td><td><span class="md-dot" data-lv="ok"></span> 通过</td></tr>
+                    </tbody>
+                  </table>
+                  <p style="margin:0" class="md-sub">昨天真机上把 128.00 识别成 1280.00 的那张票据，在方案 C 下已经识别正确。逐层比对报告、评测明细和混合精度配置都在 <code>out/</code> 目录里。</p>
+                </div>
+
+                <div class="md-row" style="flex-wrap:wrap">
+                  <button type="button" class="de-button de-button--primary de-button--m">合入 model-config.json</button>
+                  <button type="button" class="de-button de-button--secondary de-button--m" data-go="compare">在 DevEco Studio 中看比对</button>
+                  <button type="button" class="de-button de-button--secondary de-button--m">把 PSNR ≥ 30 dB 加进流水线门禁</button>
+                </div>
+              </div>
+            </div>
+            <div class="de-chat-composer">
+              <div class="md-row">
+                <label class="de-input" style="flex:1"><input type="text" placeholder="继续交代任务，或输入 / 调用 skill" aria-label="输入"></label>
+                <button type="button" class="de-button de-button--primary de-button--m">发送</button>
+              </div>
+            </div>
+          </div>
+
+          <aside class="de-aside" aria-label="开放给 Agent 的能力" style="width:300px;overflow:auto">
+            <div class="md-sec">
+              <h4>DevEco 模型调试能力 · CLI / MCP</h4>
+              <p class="md-sub" style="margin:0 0 8px">和 IDE 里是同一套能力。Agent 通过 <code>deveco model</code> 命令或 MCP 调用，返回 JSON 和一份可以在 IDE 或浏览器打开的报告。</p>
+              <ul class="md-tools">
+                <li><code>model.inspect</code><span>结构、算子分布、精度、源码映射</span></li>
+                <li><code>model.run</code><span>在指定设备 / 计算单元上跑，取中间张量</span></li>
+                <li><code>model.compare</code><span>和参考或另一配置逐层比，五种指标</span></li>
+                <li><code>capability.trace</code><span>录一次能力调用的完整链路</span></li>
+                <li><code>capability.capture</code><span>把真机上的一次推理存成样本</span></li>
+                <li><code>capability.eval</code><span>按评测集跑能力，输出准确率与回归</span></li>
+                <li><code>intent.replay</code><span>用一组话术重放系统智能体调意图</span></li>
+              </ul>
+            </div>
+            <div class="md-sec">
+              <h4>在哪里能跑</h4>
+              <dl class="md-kv">
+                <dt>本机</dt><dd>macOS / Windows，连真机或模拟器</dd>
+                <dt>流水线</dt><dd>Linux Docker 镜像，可作为门禁</dd>
+                <dt>谁来调用</dt><dd>Claude Code、Codex、DevEco Code，以及团队自己的 skill</dd>
+              </dl>
+            </div>
+            <div class="md-sec">
+              <h4>人看什么</h4>
+              <p class="md-sub" style="margin:0">长任务只看结论卡、是否过门槛，以及一份能点开的比对报告。需要深挖时再到 IDE 里打开同一份报告。</p>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </div>
+  <p class="md-caption" id="caption"></p>
+</div>
+
+<script src="../_shared/pto-swimlane-task.js"></script>
+<script>
+(function(){
+  var Q = '"';
+  function ic(id, cls, style){ return '<svg class="de-svg-icon '+(cls||'de-svg-icon--s')+'"'+(style?' style="'+style+'"':'')+' aria-hidden="true"><use href='+Q+'../../design-system/icons/sprite.svg#'+id+Q+'/></svg>'; }
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+  var root = document.documentElement, stage = document.getElementById('stage');
+
+  /* ---------------- 场景切换 ---------------- */
+  var HINT = {
+    trace:'在真机上复现一次识别错误；点选推理泳道可展开算子子泳道。',
+    compare:'出错的那次推理被带进来，和 PyTorch 参考逐算子比，找到误差从哪个算子开始变大。',
+    agent:'同样的事交给 Agent：不打开 IDE，夜里跑完，第二天只看结论。'
+  };
+  var CAPTION = {
+    trace:'<b>看点：</b>调试对象是应用的「能力」，不是一个模型文件。泳道把一次能力调用拆成 ArkUI 事件 → ArkTS 预处理 → 模型推理 → 后处理 → 渲染；点选推理泳道可展开算子子泳道；任务条复用 pto swimlane-task（canvas IN/compute/OUT）。用户手动改过结果的推理会被标出来，可一键存为评测样本或带着输入打开模型比对。左侧切到「意图 · 记一笔」，看系统智能体调用应用时的链路。',
+    compare:'<b>看点：</b>与 Core AI Debugger 同样的逐算子比对（同步点、五种指标、算子节点图 + 数据流连线、A / B / 差值热力图、回溯到 PyTorch 源码），多两件事：能跳回 ArkTS 调用处；AI 按模块归纳误差，直接给出混合精度方案并复跑。',
+    agent:'<b>看点：</b>屏蔽 IDE 底座。调试能力以 CLI / MCP 开放——任意 Agent 可调，DevEco Code 预装即用。Agent 自己转换、上真机、逐算子比对、按评测集验收，最后给一张结论卡；同一份报告可以在 IDE 里打开。访谈中三端团队已经不打开 IDE，只看结果和门禁是否通过（I02）。'
+  };
+  function go(s){
+    document.querySelectorAll('[data-pane]').forEach(function(p){ p.hidden = p.getAttribute('data-pane') !== s; });
+    document.querySelectorAll('#scene-tabs [data-scene]').forEach(function(b){ b.setAttribute('aria-selected', b.getAttribute('data-scene')===s); });
+    document.querySelectorAll('.de-stripe [data-go]').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-go')===s); });
+    document.getElementById('scene-hint').textContent = HINT[s];
+    document.getElementById('caption').innerHTML = CAPTION[s];
+    if (s==='compare') requestAnimationFrame(renderInspector);
+    if (s==='trace') requestAnimationFrame(drawShot);
+  }
+  document.addEventListener('click', function(e){
+    var t = e.target.closest('[data-scene],[data-go]');
+    if (t) go(t.getAttribute('data-scene') || t.getAttribute('data-go'));
+  });
+
+  /* ---------------- 场景 ①：能力数据 ---------------- */
+  var CAPS = {
+    ocr:{
+      file:'ReceiptScanPage.ets', count:23, summary:'ReceiptOCR · NPU · P50 38 ms · 2 次结果被用户手动改过',
+      code:[
+        ['kw','import','{ mindSporeLite } <span class="kw">from</span> <span class="str">\'@kit.MindSporeLiteKit\'</span>;'],
+        ['', '', ''],
+        ['', '', '<span class="kw">async</span> <span class="fn">recognize</span>(img: image.PixelMap): Promise&lt;Receipt&gt; {'],
+        ['', '', '  <span class="kw">const</span> input = <span class="kw">await</span> <span class="fn">preprocess</span>(img, 640);  <span class="cm">// resize + normalize</span>'],
+        ['cur','', '  <span class="kw">const</span> out = <span class="kw">await</span> <span class="kw">this</span>.model.<span class="fn">predict</span>([input]);@@LENS@@'],
+        ['', '', '  <span class="kw">return</span> <span class="fn">decodeReceipt</span>(out);  <span class="cm">// 金额 / 日期 / 商户</span>'],
+        ['', '', '}'],
+        ['', '', ''],
+        ['', '', '<span class="fn">Button</span>(<span class="str">\'识别票据\'</span>).<span class="fn">onClick</span>(() =&gt; <span class="kw">this</span>.<span class="fn">scan</span>())']
+      ],
+      lens:'最近 23 次推理 · P50 38 ms · 2 次结果被改',
+      /* 泳道：[名称, 类型 ev|ets|model|ui, [[开始 ms, 结束 ms, 标签, 是否出错, 是否有 IN/OUT 张量]]] */
+      lanes:[
+        ['ArkUI 事件','ev',[[0,8,'onClick 识别票据']]],
+        ['ArkTS 预处理','ets',[[8,22,'preprocess 640×640']]],
+        ['模型推理 · NPU','model',[[22,63,'ReceiptOCR.predict · 112 算子',0,1]]],
+        ['ArkTS 后处理','ets',[[63,74,'decodeReceipt']]],
+        ['界面渲染','ui',[[74,83,'Text 金额 = 1280.00',1]]]
+      ],
+      /* 算子子泳道：相对推理段 [22,63] 内的示意耗时；cu=NPU|CPU，bad=误差大 */
+      ops:[
+        {name:'Conv 0x1A01', start:22, end:28, cu:'NPU', bad:0},
+        {name:'Sdpa 0x1F7E', start:28, end:36, cu:'NPU', bad:0},
+        {name:'Concat 0x203D', start:36, end:44, cu:'NPU', bad:1},
+        {name:'Concat 0x204D', start:44, end:50, cu:'NPU', bad:1},
+        {name:'Reshape 0x205D', start:50, end:55, cu:'CPU', bad:1, fall:1},
+        {name:'Head 0x1EEF', start:55, end:63, cu:'NPU', bad:0}
+      ],
+      span:90, step:20, t0:'10:42:07.118', flag:'金额 1280.00 · 用户改为 128.00',
+      head:['时间','模型','计算单元','耗时','输出','标记',''],
+      rows:[
+        ['10:42:07.118','ReceiptOCR','NPU','41 ms','金额 1280.00','用户改为 128.00','bad'],
+        ['10:41:52.630','ReceiptOCR','NPU','37 ms','金额 56.50','','ok'],
+        ['10:40:31.004','ReceiptOCR','NPU','39 ms','金额 2,100.00','用户改为 210.00','bad'],
+        ['10:39:12.877','ReceiptOCR','NPU','36 ms','金额 18.00','','ok'],
+        ['10:38:05.341','ReceiptOCR · 加载','—','212 ms','—','','ok']
+      ],
+      aside: function(){ return ''+
+        '<div class="md-sec"><h4>本次推理现场 · 10:42:07</h4>'+
+        '<div class="md-shot"><canvas id="shot" width="192" height="256" aria-label="真机截图"></canvas>'+
+        '<dl class="md-kv" style="grid-template-columns:56px 1fr"><dt>输出</dt><dd style="color:var(--color-error)">金额 1280.00</dd><dt>用户改为</dt><dd>128.00</dd><dt>置信度</dt><dd class="md-mono">0.62</dd><dt>输入</dt><dd class="md-mono">1×3×640×640 fp16 已捕获</dd></dl></div></div>'+
+        '<div class="md-sec"><h4>可能出在哪一段</h4><dl class="md-kv"><dt>前处理</dt><dd>与参考实现一致</dd><dt>模型</dt><dd>int8 版本，小数点区域响应弱</dd><dt>后处理</dt><dd>未发现异常</dd></dl></div>'+
+        '<div class="md-sec"><div class="md-row" style="flex-wrap:wrap">'+
+        '<button type="button" class="de-button de-button--primary de-button--m" data-go="compare">'+ic('hm-ic-ide-hierarchy')+' 带着输入打开模型比对</button>'+
+        '<button type="button" class="de-button de-button--secondary de-button--m">'+ic('hm-ic-ide-add')+' 存为评测样本</button></div>'+
+        '<p class="md-sub" style="margin:8px 0 0">样本会写进 evalset/receipt-202611，之后每次换模型都会自动回归。</p></div>';
+      }
+    },
+    intent:{
+      file:'RecordExpenseIntent.ets', count:41, summary:'记一笔 · 系统智能体调用 · 参数抽取准确率 92.7%（近 41 次）',
+      code:[
+        ['', '', '<span class="cm">// 应用对系统声明的意图：小艺听到「记一笔」类话术时调用</span>'],
+        ['', '', '<span class="kw">@InsightIntentEntry</span>({ intentName: <span class="str">\'RecordExpense\'</span>, ... })'],
+        ['cur','', '<span class="kw">export default class</span> <span class="fn">RecordExpenseIntent</span> <span class="kw">extends</span> InsightIntentEntryExecutor {@@LENS@@'],
+        ['', '', '  <span class="kw">@IntentParam</span> amount: <span class="kw">number</span>;      <span class="cm">// 金额</span>'],
+        ['', '', '  <span class="kw">@IntentParam</span> category?: <span class="kw">string</span>; <span class="cm">// 分类</span>'],
+        ['', '', '  <span class="fn">onExecute</span>() { <span class="kw">return</span> ledger.<span class="fn">add</span>(<span class="kw">this</span>.amount, <span class="kw">this</span>.category); }'],
+        ['', '', '}']
+      ],
+      lens:'近 41 次调用 · 3 次金额抽错',
+      lanes:[
+        ['用户话术','ev',[[0,60,'「午饭花了一百二十八块」']]],
+        ['系统模型 · 意图匹配','model',[[60,228,'RecordExpense 0.94',0,1]]],
+        ['系统模型 · 参数抽取','model',[[228,372,'amount = 1280 · category = 餐饮',1,1]]],
+        ['应用 onExecute','ets',[[372,468,'ledger.add']]],
+        ['界面渲染','ui',[[468,548,'卡片：已记 1280.00',1]]]
+      ],
+      span:600, step:150, t0:'10:51:22.401', flag:'amount = 1280 · 期望 128',
+      head:['时间','话术','匹配意图','耗时','参数','标记',''],
+      rows:[
+        ['10:51:22.401','午饭花了一百二十八块','RecordExpense','548 ms','amount=1280','用户撤销','bad'],
+        ['10:50:03.118','打车 36','RecordExpense','402 ms','amount=36','','ok'],
+        ['10:48:47.932','这个月花了多少','QueryBill','377 ms','range=本月','','ok'],
+        ['10:47:15.660','记一下咖啡二十八','RecordExpense','455 ms','amount=28','','ok']
+      ],
+      aside: function(){ return ''+
+        '<div class="md-sec"><h4>这次调用 · 10:51:22</h4><dl class="md-kv"><dt>话术</dt><dd>午饭花了一百二十八块</dd><dt>匹配意图</dt><dd>RecordExpense · 0.94</dd><dt>抽出参数</dt><dd style="color:var(--color-error)">amount = 1280</dd><dt>期望</dt><dd>amount = 128</dd></dl></div>'+
+        '<div class="md-sec"><h4>开发者能改的</h4><dl class="md-kv"><dt>意图描述</dt><dd>给 amount 补充「中文数字」示例</dd><dt>参数约束</dt><dd>单笔上限、小数位</dd><dt>话术集</dt><dd>把这句加入回放集</dd></dl>'+
+        '<p class="md-sub" style="margin:8px 0 0">系统模型本身不归开发者调，但应用怎么描述意图和参数，直接影响模型抽得准不准。</p></div>'+
+        '<div class="md-sec"><div class="md-row" style="flex-wrap:wrap">'+
+        '<button type="button" class="de-button de-button--primary de-button--m">'+ic('hm-ic-ide-replay')+' 用 30 条话术重放</button>'+
+        '<button type="button" class="de-button de-button--secondary de-button--m">'+ic('hm-ic-ide-add')+' 加入话术集</button></div></div>';
+      }
+    }
+  };
+  CAPS.sr = { file:'PhotoEnhance.ets', count:9, summary:'图片超分 · 系统能力 · 近 9 次均正常', code:[['cur','','<span class="kw">const</span> out = <span class="kw">await</span> visionBase.<span class="fn">superResolution</span>(img);@@LENS@@']], lens:'近 9 次 · 无异常', lanes:[['ArkUI 事件','ev',[[0,12,'onClick 增强']]],['系统模型 · 超分','model',[[12,130,'superResolution',0,1]]],['界面渲染','ui',[[130,146,'Image 刷新']]]], span:160, step:40, t0:'10:30:11.002', head:['时间','模型','计算单元','耗时','输出','标记',''], rows:[['10:30:11.002','Core Vision · SR','NPU','118 ms','2048×1536','','ok']], aside:function(){return '<div class="md-sec"><h4>系统能力</h4><p class="md-sub" style="margin:0">系统 Kit 内部的模型不开放逐层调试，这里只显示调用耗时和输入输出，方便判断问题是否出在应用自己的代码。</p></div>';} };
+  CAPS.query = { file:'QueryBillIntent.ets', count:17, summary:'查账单 · 系统智能体调用 · 近 17 次均正常', code:[['cur','','<span class="kw">export default class</span> <span class="fn">QueryBillIntent</span> <span class="kw">extends</span> InsightIntentEntryExecutor {@@LENS@@']], lens:'近 17 次 · 无异常', lanes:[['用户话术','ev',[[0,45,'「这个月花了多少」']]],['系统模型 · 意图匹配','model',[[45,165,'QueryBill 0.97',0,1]]],['应用 onExecute','ets',[[165,290,'ledger.sum']]],['界面渲染','ui',[[290,377,'卡片：本月 3,412.50']]]], span:400, step:100, t0:'10:48:47.932', head:['时间','话术','匹配意图','耗时','参数','标记',''], rows:[['10:48:47.932','这个月花了多少','QueryBill','377 ms','range=本月','','ok'],['10:46:11.220','上周吃饭花了多少','QueryBill','361 ms','range=上周 · category=餐饮','','ok'],['10:44:02.881','看看今年的账单','QueryBill','390 ms','range=今年','','ok']], aside:function(){return '<div class="md-sec"><h4>近 17 次均正常</h4><p class="md-sub" style="margin:0">没有被用户撤销或改过的结果。下面三条可作回放样本。</p></div>';} };
+
+  var curCap = 'ocr', curRow = 0, expandOps = true;
+  function renderCap(){
+    var c = CAPS[curCap];
+    document.getElementById('cap-file').textContent = c.file;
+    document.getElementById('cap-count').textContent = c.count;
+    document.getElementById('cap-summary').textContent = c.summary;
+    document.getElementById('cap-code').innerHTML = c.code.map(function(l,i){
+      var html = (l[0]==='kw' ? '<span class="kw">'+l[1]+'</span> ' : '') + l[2];
+      html = html.replace('@@LENS@@','<span class="md-lens" data-go="compare" title="打开模型比对">'+ic('hm-ic-ide-ai填充','','color:inherit')+esc(c.lens)+'</span>');
+      return '<div class="de-code-line"'+(l[0]==='cur'?' data-current="true"':'')+'><span class="de-code-gutter">'+(i+12)+'</span><span class="de-code-content">'+html+'</span></div>';
+    }).join('');
+    renderLanes();
+    renderMindMap();
+    var t = '<thead><tr>'+c.head.map(function(h,i){return '<th'+(i===3?' class="md-num"':'')+'>'+h+'</th>';}).join('')+'</tr></thead><tbody>';
+    t += c.rows.map(function(r,i){
+      var flag = r[5] ? '<span class="md-row" style="gap:5px;color:var(--color-error)"><span class="md-dot" data-lv="bad"></span>'+esc(r[5])+'</span>' : '<span class="md-sub">—</span>';
+      var act = r[6]==='bad' ? '<button type="button" class="de-button de-button--quiet de-button--s" data-go="'+(curCap==='ocr'?'compare':'trace')+'">'+(curCap==='ocr'?'打开比对':'重放')+'</button>' : '';
+      return '<tr data-pick="'+i+'"'+(i===curRow?' data-sel="true"':'')+'><td class="md-mono">'+r[0]+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td><td class="md-num">'+r[3]+'</td><td'+(r[6]==='bad'?' style="color:var(--color-error)"':'')+'>'+esc(r[4])+'</td><td>'+flag+'</td><td>'+act+'</td></tr>';
+    }).join('');
+    document.getElementById('events').innerHTML = t + '</tbody>';
+    document.getElementById('cap-aside').innerHTML = c.aside();
+    document.querySelectorAll('[data-cap]').forEach(function(b){ if (b.getAttribute('data-cap')===curCap) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
+    drawShot();
+    if (typeof bview !== 'undefined' && bview === 'eval') renderEval();
+  }
+  document.querySelectorAll('[data-cap]').forEach(function(b){ b.addEventListener('click', function(){ curCap = b.getAttribute('data-cap'); curRow = 0; selLane = -1; renderCap(); }); });
+
+  /* ---------------- 能力链路：泳道（pto swimlane-task canvas） ---------------- */
+  var selLane = -1;
+  var laneTipCtl = null;
+  var laneHitRows = [];
+  function ms(v){ return (v % 1 ? v.toFixed(1) : v) + ' ms'; }
+  function laneDur(L){ return L[2].reduce(function(a,b){ return a + (b[1]-b[0]); }, 0); }
+  function laneErr(L){ return L[2].some(function(b){ return b[3]; }); }
+  function hexToken(name, fallback){
+    var raw = getComputedStyle(stage).getPropertyValue(name).trim();
+    if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(raw)) {
+      if (raw.length === 4) return '#' + raw[1]+raw[1]+raw[2]+raw[2]+raw[3]+raw[3];
+      return raw.toLowerCase();
+    }
+    var m = raw.match(/^rgba?\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+    if (m){
+      return '#' + [m[1],m[2],m[3]].map(function(n){ return ('0'+Number(n).toString(16)).slice(-2); }).join('');
+    }
+    return fallback;
+  }
+  function laneColor(kind, bad){
+    if (bad) return hexToken('--color-error', '#e84026');
+    if (kind === 'ev') return hexToken('--de-ai-orchid', '#a452e0');
+    if (kind === 'ets') return hexToken('--surface-primary', '#0a59f7');
+    if (kind === 'model') return hexToken('--de-ai-violet', '#6e56f0');
+    if (kind === 'ui') return hexToken('--color-success', '#37992e');
+    if (kind === 'op') return hexToken('--de-ai-violet', '#6e56f0');
+    return hexToken('--surface-primary', '#0a59f7');
+  }
+  function barToTask(L, b, oi){
+    var dur = b[1] - b[0];
+    var hasIO = !!b[4];
+    var bad = !!b[3];
+    var name = b[2];
+    var kind = L[1];
+    var task = {
+      opName: name,
+      label: name,
+      displayName: name,
+      laneKind: kind === 'op' ? '算子' : L[0],
+      laneId: kind,
+      totalCycle: dur,
+      duration: dur,
+      status: bad ? 'wait' : 'accounted',
+      startMs: b[0],
+      endMs: b[1],
+      cu: b.cu || (kind === 'model' || kind === 'op' ? 'NPU' : ''),
+      fall: !!b.fall,
+      inputRawMagic: hasIO ? [1] : [],
+      outputRawMagic: hasIO ? [1] : []
+    };
+    if (oi != null) {
+      task.cu = b.cu || 'NPU';
+      task.fall = !!b.fall;
+      task.laneKind = '算子 · ' + task.cu + (task.fall ? ' · 回落' : '');
+    }
+    return task;
+  }
+  function tooltipHtml(task){
+    var helper = window.PtoSwimlaneTaskPattern;
+    var esc = helper ? null : function(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); };
+    var row = function(k,v,cls){
+      if (v == null || v === '') return '';
+      return '<div class="pto-swimlane-task-tooltip__row"><span class="pto-swimlane-task-tooltip__key">'+k+'</span><span class="pto-swimlane-task-tooltip__value'+(cls?' '+cls:'')+'">'+String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span></div>';
+    };
+    var title = task.opName || task.label || 'task';
+    return '<div class="pto-swimlane-task-tooltip__title">'+String(title).replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</div>'+
+      row('lane', task.laneKind)+
+      row('start', '+'+ms(task.startMs))+
+      row('total', ms(task.totalCycle), '')+
+      (task.cu ? row('cu', task.cu + (task.fall ? ' · 回落 CPU' : '')) : '')+
+      row('tensor', (task.inputRawMagic && task.inputRawMagic.length) ? 'IN / OUT 已捕获' : '')+
+      row('status', task.status === 'wait' ? '结果异常 / 相似度偏低' : '正常', task.status === 'wait' ? 'is-bad' : 'is-ok');
+  }
+  function paintLaneCanvas(canvas, row){
+    var helper = window.PtoSwimlaneTaskPattern;
+    if (!helper || !canvas) return;
+    var rect = canvas.getBoundingClientRect();
+    var width = Math.max(1, Math.round(rect.width));
+    var height = Math.max(1, Math.round(rect.height));
+    var dpr = window.devicePixelRatio || 1;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, width, height);
+    var span = row.span;
+    var barH = 18;
+    var y = Math.max(0, (height - barH) / 2);
+    var fontFamily = getComputedStyle(document.documentElement).getPropertyValue('--font-ui').trim() || 'sans-serif';
+    row.hits = [];
+    row.bars.forEach(function(item){
+      var x = item.task.startMs / span * width;
+      var w = Math.max(2, (item.task.endMs - item.task.startMs) / span * width);
+      var selected = row.laneIndex === selLane && !row.isOp;
+      helper.drawTaskBar(ctx, {
+        task: item.task,
+        x: x,
+        y: y,
+        width: w,
+        height: barH,
+        baseColor: item.color,
+        isSelected: selected,
+        isEmphasized: selected || item.task.status === 'wait',
+        isRelated: selLane >= 0 && row.laneIndex === selLane,
+        radius: 2,
+        fontFamily: fontFamily
+      });
+      row.hits.push({ x0: x, x1: x + w, task: item.task, color: item.color });
+    });
+  }
+  function renderLanes(){
+    var helper = window.PtoSwimlaneTaskPattern;
+    var c = CAPS[curCap], span = c.span, pct = function(v){ return (v/span*100).toFixed(3)+'%'; };
+    var total = c.lanes.reduce(function(m,L){ return Math.max(m, L[2][L[2].length-1][1]); }, 0);
+    var ticks = '', grid = '';
+    for (var t = 0; t <= span; t += c.step/4){
+      var major = (t % c.step) === 0;
+      ticks += '<span class="md-sw__tick"'+(major?'':' data-minor')+' style="left:'+pct(t)+'"></span>';
+      if (major && t < span) ticks += '<span class="md-sw__tl" style="left:'+pct(t)+'">'+ms(t)+'</span>';
+      if (major && t > 0) grid += '<span class="md-sw__grid" style="left:'+pct(t)+'"></span>';
+    }
+    ticks += '<span class="md-sw__ts" style="left:0">'+esc(c.t0)+'</span>';
+    var labels = '', rowsHtml = '', firstErr = null;
+    var modelLi = -1;
+    c.lanes.forEach(function(L, li){ if (L[1]==='model' && modelLi<0) modelLi = li; });
+    var showOps = !!(c.ops && c.ops.length && expandOps);
+    laneHitRows = [];
+    var rowSpecs = [];
+    c.lanes.forEach(function(L, li){
+      var err = laneErr(L);
+      var title = L[0] + (L[1]==='model' && c.ops ? ' · 点击展开/收起算子' : '');
+      labels += '<button type="button" class="md-sw__lane" data-lane="'+li+'"'+(err?' data-err':'')+' aria-pressed="'+(li===selLane)+'" title="'+esc(title)+'"><span class="md-sw__name">'+esc(L[0])+(L[1]==='model' && c.ops ? (showOps?' ▾':' ▸') : '')+'</span><span class="md-sw__count">'+ms(laneDur(L))+'</span></button>';
+      var bars = L[2].map(function(b){
+        if (b[3] && !firstErr) firstErr = b;
+        return { task: barToTask(L, b), color: laneColor(L[1], b[3]) };
+      });
+      var dim = selLane>=0 && selLane!==li;
+      var rid = rowSpecs.length;
+      rowSpecs.push({ laneIndex: li, isOp: false, span: span, bars: bars });
+      rowsHtml += '<div class="md-sw__row">'+grid+'<canvas class="md-sw__canvas'+(dim?' is-dimmed':'')+'" data-row="'+rid+'" aria-label="'+esc(L[0])+'"></canvas></div>';
+      if (showOps && li===modelLi){
+        c.ops.forEach(function(op, oi){
+          var lab = op.name + (op.fall ? ' · 回落 CPU' : ' · '+op.cu);
+          labels += '<button type="button" class="md-sw__lane" data-opsub data-lane="op'+oi+'"'+(op.bad?' data-err':'')+' aria-pressed="false" title="'+esc(lab)+'"><span class="md-sw__name">'+esc(op.name)+'</span><span class="md-sw__count">'+ms(op.end-op.start)+'</span></button>';
+          var fakeL = ['算子','op'];
+          var b = [op.start, op.end, op.name, op.bad, 0];
+          b.cu = op.cu; b.fall = op.fall;
+          var bars2 = [{ task: barToTask(fakeL, b, oi), color: laneColor('op', op.bad) }];
+          var rid2 = rowSpecs.length;
+          rowSpecs.push({ laneIndex: modelLi, isOp: true, span: span, bars: bars2 });
+          rowsHtml += '<div class="md-sw__row">'+grid+'<canvas class="md-sw__canvas'+(selLane>=0 && selLane!==modelLi?' is-dimmed':'')+'" data-row="'+rid2+'" aria-label="'+esc(op.name)+'"></canvas></div>';
+        });
+      }
+    });
+    var overlay = '';
+    if (firstErr && c.flag){
+      var right = firstErr[0]/span > .55;
+      overlay = '<div class="md-sw__overlay"><span class="md-sw__marker" style="left:'+pct(firstErr[0])+'"></span></div>';
+      ticks += '<span class="md-sw__flag" style="'+(right?'right:calc(100% - '+pct(firstErr[0])+' + 4px)':'left:calc('+pct(firstErr[0])+' + 4px)')+'">'+esc(c.flag)+'</span>';
+    }
+    var model = c.lanes.filter(function(L){ return L[1]==='model'; }).reduce(function(a,L){ return a+laneDur(L); }, 0);
+    var errN = c.lanes.reduce(function(a,L){ return a + L[2].filter(function(b){ return b[3]; }).length; }, 0);
+    var keys = [['ev','事件 / 话术'],['ets','ArkTS'],['model','模型'],['ui','渲染']].filter(function(k){ return c.lanes.some(function(L){ return L[1]===k[0]; }); });
+    if (showOps) keys.push(['op','算子']);
+    var headN = c.lanes.length + (showOps ? c.ops.length : 0);
+    var expandBtn = c.ops ? '<button type="button" class="de-button de-button--quiet de-button--s md-sw-expand" id="ops-toggle">'+(showOps?'收起算子子泳道':'展开算子子泳道（pto swimlane-task）')+'</button>' : '';
+    document.getElementById('lanes').innerHTML =
+      '<div class="md-sw" id="md-sw-root">'+
+        '<div class="md-sw__head"><span>链路 · '+headN+' 段'+(showOps?' · 含算子':'')+'</span><small>pto swimlane-task</small></div>'+
+        '<div class="md-sw__time">'+ticks+'</div>'+
+        '<div class="md-sw__labels">'+labels+'</div>'+
+        '<div class="md-sw__main" id="md-sw-main">'+rowsHtml+overlay+'</div>'+
+      '</div>'+
+      expandBtn+
+      '<div class="md-sw-foot">'+
+        '<span class="md-sw-pill">总耗时 '+ms(total)+'</span>'+
+        '<span class="md-sw-pill">模型占 '+Math.round(model/total*100)+'%</span>'+
+        (showOps ? '<span class="md-sw-pill">'+c.ops.filter(function(o){return o.bad;}).length+' 个算子误差偏大</span>' : '')+
+        (errN ? '<span class="md-sw-pill" style="color:var(--color-error);border-color:color-mix(in srgb,var(--color-error) 40%,transparent);background:color-mix(in srgb,var(--color-error) 10%,transparent)">'+errN+' 段结果异常</span>' : '')+
+        '<span class="md-grow"></span>'+
+        keys.map(function(k){ return '<span class="md-sw-key"><i data-k="'+k[0]+'"></i>'+k[1]+'</span>'; }).join('')+
+        (errN ? '<span class="md-sw-key"><i data-k="ui" data-err></i>出错</span>' : '')+
+      '</div>';
+    var tog = document.getElementById('ops-toggle');
+    if (tog) tog.addEventListener('click', function(){ expandOps = !expandOps; renderLanes(); renderMindMap(); });
+    laneHitRows = rowSpecs;
+    requestAnimationFrame(function(){
+      document.querySelectorAll('#lanes .md-sw__canvas').forEach(function(cv){
+        var row = laneHitRows[+cv.getAttribute('data-row')];
+        paintLaneCanvas(cv, row);
+      });
+      if (laneTipCtl) { laneTipCtl.destroy(); laneTipCtl = null; }
+      if (helper) {
+        laneTipCtl = helper.initHoverTooltip({
+          root: document.getElementById('md-sw-main'),
+          targets: '.md-sw__canvas',
+          appendTo: document.getElementById('md-sw-root'),
+          bounds: document.getElementById('md-sw-root'),
+          durationUnit: 'ms',
+          getTask: function(target, event){
+            var row = laneHitRows[+target.getAttribute('data-row')];
+            if (!row || !row.hits || !row.hits.length) return row && row.bars[0] && row.bars[0].task;
+            var rect = target.getBoundingClientRect();
+            var x = (event && event.clientX != null) ? (event.clientX - rect.left) : rect.width / 2;
+            for (var i = 0; i < row.hits.length; i++){
+              if (x >= row.hits[i].x0 && x <= row.hits[i].x1) return row.hits[i].task;
+            }
+            return row.hits[0].task;
+          },
+          getTooltipHtml: function(task){ return tooltipHtml(task); }
+        });
+      }
+    });
+  }
+  function pickLane(li){
+    if (typeof li === 'string' && String(li).indexOf('op')===0) return;
+    var c = CAPS[curCap];
+    var modelLi = -1;
+    c.lanes.forEach(function(L, i){ if (L[1]==='model' && modelLi<0) modelLi = i; });
+    if (li===modelLi && c.ops){
+      expandOps = !expandOps;
+      selLane = expandOps ? modelLi : -1;
+    } else {
+      selLane = (selLane===li) ? -1 : li;
+    }
+    renderLanes(); renderMindMap();
+  }
+  document.getElementById('lanes').addEventListener('click', function(e){
+    if (e.target.closest('#ops-toggle')) return;
+    var l = e.target.closest('[data-lane]');
+    if (l){
+      var v = l.getAttribute('data-lane');
+      if (String(v).indexOf('op')===0) return;
+      pickLane(+v);
+      return;
+    }
+    var cv = e.target.closest('.md-sw__canvas');
+    if (cv){
+      var row = laneHitRows[+cv.getAttribute('data-row')];
+      if (row && !row.isOp) pickLane(row.laneIndex);
+    }
+  });
+  function renderMindMap(){
+    document.querySelectorAll('.md-mm').forEach(function(m){
+      var cap = m.getAttribute('data-mm'), c = CAPS[cap], on = cap===curCap;
+      m.hidden = !on;
+      if (!on) { m.innerHTML = ''; return; }
+      m.innerHTML = c.lanes.map(function(L, li){
+        var err = laneErr(L);
+        return '<button type="button" class="md-mm__node" data-mmlane="'+li+'"'+(err?' data-err':'')+' aria-pressed="'+(li===selLane)+'" title="'+esc(L[0]+' · '+L[2].map(function(b){return b[2];}).join(' / '))+'"><i class="md-mm__sw" data-k="'+L[1]+'"'+(err?' data-err':'')+'></i><span class="md-mm__name">'+esc(L[0])+'</span><i class="md-mm__dur">'+ms(laneDur(L))+'</i></button>';
+      }).join('');
+    });
+  }
+  document.querySelector('[data-pane="trace"] .de-nav').addEventListener('click', function(e){
+    var n = e.target.closest('[data-mmlane]'); if (!n) return;
+    pickLane(+n.getAttribute('data-mmlane'));
+    if (bview !== 'lanes') setBview('lanes');
+  });
+  document.getElementById('events').addEventListener('click', function(e){ var tr = e.target.closest('tr[data-pick]'); if (!tr || e.target.closest('button')) return; curRow = +tr.getAttribute('data-pick'); renderCap(); });
+
+  /* ---------------- 底部面板：能力链路 / 推理事件 / 评测集 ---------------- */
+  var EVAL = {
+    ocr:{
+      sum:'共 120 条 · 通过 97.0% · fp16 基线 97.5%（掉 0.5%，门槛内）',
+      head:['样本','来源','期望金额','当前输出','结果'],
+      rows:[
+        ['receipt-0412 · 超市小票','线上样本','128.00','128.00','ok'],
+        ['receipt-0415 · 小数点区域','用户改过','128.00','1280.00','bad'],
+        ['receipt-0418 · 餐饮','线上样本','56.50','56.50','ok'],
+        ['receipt-0421 · 打车','用户改过','210.00','2100.00','bad']
+      ],
+      run:'运行 capability.eval（约 40 s）', done:'已完成 · 准确率 97.0%，较 fp16 基线 −0.5%，门槛内 · 回归 2 条（即上面两条用户改过的样本）'
+    },
+    intent:{
+      sum:'30 条话术回放 · 参数抽取准确率 92.7%（近 41 次实际）',
+      head:['话术','期望意图','期望参数','当前参数','结果'],
+      rows:[
+        ['午饭花了一百二十八块','RecordExpense','amount=128','amount=1280','bad'],
+        ['打车三十六','RecordExpense','amount=36','amount=36','ok'],
+        ['记一下咖啡二十八','RecordExpense','amount=28','amount=28','ok'],
+        ['这个月花了多少','QueryBill','range=本月','range=本月','ok']
+      ],
+      run:'用 30 条话术重放', done:'已完成 · 参数抽取 92.7%，失败 3 条集中在「一百二十八」这类中文数字'
+    },
+    query:{
+      sum:'20 条话术回放 · 意图匹配 100% · 参数抽取 100%（近 17 次实际均正常）',
+      head:['话术','期望意图','期望参数','当前参数','结果'],
+      rows:[
+        ['这个月花了多少','QueryBill','range=本月','range=本月','ok'],
+        ['上周吃饭花了多少','QueryBill','range=上周 · category=餐饮','range=上周 · category=餐饮','ok'],
+        ['看看今年的账单','QueryBill','range=今年','range=今年','ok']
+      ],
+      run:'用 20 条话术重放', done:'已完成 · 20 条全部通过，无回归'
+    }
+  };
+  var bview = 'lanes';
+  function setBview(v){
+    bview = v;
+    document.querySelectorAll('.de-chip[data-bview]').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-bview')===v); });
+    document.getElementById('lanes').hidden = v!=='lanes';
+    document.getElementById('evwrap').hidden = v!=='events';
+    document.getElementById('bv-eval').hidden = v!=='eval';
+    if (v==='eval') renderEval();
+  }
+  function renderEval(){
+    var host = document.getElementById('bv-eval'), E = EVAL[curCap];
+    if (!E) { host.innerHTML = '<p class="md-sub" style="margin:0">系统能力不维护评测集：只记录调用耗时和输入输出，方便判断问题是否出在应用自己的代码。</p>'; return; }
+    host.innerHTML =
+      '<div class="md-row" style="justify-content:space-between;gap:12px;margin:4px 0 8px;flex-wrap:wrap">'+
+        '<span class="md-sub" id="ev-sum">'+esc(E.sum)+'</span>'+
+        '<button type="button" class="de-button de-button--primary de-button--s" id="ev-run">'+esc(E.run)+'</button>'+
+      '</div>'+
+      '<p class="md-sub" id="ev-status" style="margin:0 0 8px;min-height:1.6em"></p>'+
+      '<table class="md-table"><thead><tr>'+E.head.map(function(h){return '<th>'+h+'</th>';}).join('')+'<th></th></tr></thead><tbody>'+
+      E.rows.map(function(r){
+        var bad = r[4]==='bad';
+        return '<tr'+(bad?' style="color:var(--color-error)"':'')+'><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td class="md-mono">'+esc(r[2])+'</td><td class="md-mono">'+esc(r[3])+'</td><td>'+(bad?'<span class="md-row" style="gap:5px"><span class="md-dot" data-lv="bad"></span>不通过</span>':'<span class="md-row" style="gap:5px"><span class="md-dot" data-lv="ok"></span>通过</span>')+'</td><td>'+(bad?'<button type="button" class="de-button de-button--quiet de-button--s" data-go="'+(curCap==='ocr'?'compare':'trace')+'">'+(curCap==='ocr'?'打开比对':'重放')+'</button>':'')+'</td></tr>';
+      }).join('')+'</tbody></table>';
+    document.getElementById('ev-run').addEventListener('click', function(){
+      var st = document.getElementById('ev-status'), btn = this;
+      btn.disabled = true; st.textContent = '运行中……';
+      setTimeout(function(){ st.textContent = E.done; btn.disabled = false; }, 900);
+    });
+  }
+  document.querySelectorAll('[data-bview]').forEach(function(b){ b.addEventListener('click', function(){ setBview(b.getAttribute('data-bview')); }); });
+
+  function cssVar(n){ return getComputedStyle(stage).getPropertyValue(n).trim(); }
+  function drawShot(){
+    var c = document.getElementById('shot'); if (!c) return;
+    var g = c.getContext('2d'), W=c.width, H=c.height;
+    g.fillStyle = cssVar('--surface-editor'); g.fillRect(0,0,W,H);
+    g.fillStyle = cssVar('--text-tertiary');
+    for (var i=0;i<9;i++){ g.globalAlpha=.35; g.fillRect(18, 26+i*18, 80+((i*37)%70), 6); }
+    g.globalAlpha=1; g.fillStyle = cssVar('--text-primary'); g.font = '600 20px ' + cssVar('--font-mono');
+    g.fillText('128.00', 60, 214);
+    g.strokeStyle = cssVar('--color-error'); g.lineWidth = 3; g.strokeRect(52, 192, 104, 30);
+  }
+
+  /* ---------------- 场景 ②：同步点数据（粒度对齐 Core AI Debugger 截图：模块树 → 算子 → 源码行 → 张量；数值为示意） ---------------- */
+  var BASE = ['ReceiptOCR 1'];
+  function STAGE(k, j){ return BASE.concat(['Backbone 1','Stage '+k,'Block '+j,'Attention 1']); }
+  var HEADP = BASE.concat(['Head 1']);
+  var NECKP = BASE.concat(['Neck 1','FPN 1']);
+  var SHAPE = {
+    Sdpa:{ ins:[{shape:'1×16×200×64 float32',size:'800 KB'},{shape:'1×16×200×64 float32',size:'800 KB'},{shape:'1×16×200×64 float32',size:'800 KB'}], out:{shape:'1×16×200×64 float32',size:'800 KB'} },
+    Pad:{ ins:[{shape:'1×8×200×200 float32',size:'1.2 MB'}], out:{shape:'1×8×201×200 float32',size:'1.2 MB'} },
+    Concat:{ ins:[{shape:'1×200×128 float32',size:'100 KB'},{shape:'1×200×128 float32',size:'100 KB'},{shape:'1×200×128 float32',size:'100 KB'},{shape:'1×200×128 float32',size:'100 KB'}], out:{shape:'1×200×512 float32',size:'400 KB'} },
+    Reshape:{ ins:[{shape:'1×200×512 float32',size:'400 KB'}], out:{shape:'1×200×8×64 float32',size:'400 KB'} }
+  };
+  /* [算子编号, 类型, 名称, 模块路径, 源码行, 代码片段, 相似度 dB] —— 顺序与截图列表一致 */
+  var RAW = [
+    ['0x1C2D','Sdpa','scaled_dot_product_attention_64',STAGE(1,3),754,'att',24.62],
+    ['0x1C50','Sdpa','scaled_dot_product_attention_65',STAGE(1,4),754,'att',30.30],
+    ['0x1E63','Sdpa','scaled_dot_product_attention_66',STAGE(2,1),754,'att',27.69],
+    ['0x1E86','Sdpa','scaled_dot_product_attention_67',STAGE(2,2),754,'att',29.57],
+    ['0x1EEE','Pad','constant_pad_nd_28',HEADP,42,'head',42.70],
+    ['0x1EEF','Pad','constant_pad_nd_29',HEADP,42,'head',22.84],
+    ['0x1F0C','Sdpa','scaled_dot_product_attention_68',STAGE(2,3),754,'att',26.41],
+    ['0x1F3B','Sdpa','scaled_dot_product_attention_69',STAGE(2,4),754,'att',30.10],
+    ['0x1F7E','Sdpa','scaled_dot_product_attention_70',STAGE(3,1),754,'att',23.42],
+    ['0x2021','Concat','cat_85',NECKP,34,'fpn',18.73],
+    ['0x202F','Concat','cat_86',NECKP,34,'fpn',17.42],
+    ['0x203D','Concat','cat_87',NECKP,34,'fpn',14.13],
+    ['0x204B','Concat','cat_88',NECKP,34,'fpn',15.29],
+    ['0x204D','Concat','cat_89',NECKP,34,'fpn',16.03],
+    ['0x205D','Reshape','mul_348',NECKP,35,'fpn',14.06],
+    ['0x2067','Reshape','mul_349',NECKP,35,'fpn',14.92],
+    ['0x2078','Concat','cat_90',NECKP,34,'fpn',16.66]
+  ];
+  var SNIP = {
+    att:{ lines:[
+      [748,'if self.window_size > 0:'],[749,'    h, w = x.shape[1], x.shape[2]'],[750,'    # 分块做注意力，控制显存'],[751,'    x, pad_hw = window_partition(x, self.window_size)'],[752,''],[753,'    pos = self.rotary_emb()'],[754,'    x, _ = self.attn(x, pos, **kwargs)  # Sdpa'],[755,''],[756,'    if self.window_size > 0:']
+    ]},
+    head:{ lines:[
+      [40,'    digit = self.head.digit.conv(feat)'],[41,'    box = self.head.box.conv(feat)'],[42,'    mask = F.pad(rpb, (0, 0, 1, 0), mode="constant", value=0)'],[43,'    mask = mask.masked_fill(pad_mask, 0)'],[44,'    return digit, box, mask']
+    ]},
+    fpn:{ lines:[
+      [30,'    # FPN：融合三层特征，小字号数字主要靠 p3'],[31,'    p5 = self.neck.fpn.conv1(c5)'],[32,'    p4 = self.neck.fpn.conv2(c4 + up(p5))'],[33,'    p3 = self.neck.fpn.conv3(c3 + up(p4))'],[34,'    f = torch.cat([p3, up(p4), up(p5)], 1)'],[35,'    f = f.reshape(1, 200, 512)'],[36,'    return self.head(f)']
+    ]}
+  };
+  var MOD_LINE = function(seg){
+    if (/^Attention/.test(seg)) return 754;
+    if (/^(Block|Stage)/.test(seg)) return 844;
+    if (/^Backbone/.test(seg)) return 1052;
+    if (/^FPN/.test(seg)) return 30;
+    if (/^Head/.test(seg)) return 40;
+    return 1;
+  };
+  var SPS = RAW.map(function(r, i){
+    var p = r[3];
+    return { i:i, id:r[0], kind:r[1], name:r[2], op:r[1]+' '+r[0], path:p, mod:p.slice(-2).join(' › '), line:r[4], snip:r[5], psnr:r[6], io:SHAPE[r[1]] };
+  });
+  SPS.forEach(function(s){
+    var e = Math.pow(10, -s.psnr/20);
+    s.mae = +(e*0.9).toFixed(4); s.mse = +(e*e*1.3).toFixed(6); s.maxabs = +(e*7.5).toFixed(3); s.mrel = +(e*2.1).toFixed(4);
+  });
+  function derive(k, psnr){ var e = Math.pow(10,-psnr/20); return {mae:e*0.9, mse:e*e*1.3, maxabs:e*7.5, mrel:e*2.1}[k]; }
+  var METRIC = { psnr:{label:'PSNR', unit:' dB'}, mae:{label:'MAE', unit:''}, mse:{label:'MSE', unit:''}, maxabs:{label:'Max Abs', unit:''}, mrel:{label:'Mean Rel', unit:''} };
+  Object.keys(METRIC).forEach(function(k){
+    METRIC[k].good = k==='psnr' ? function(v){ return v>=35?'ok':v>=25?'mid':'bad'; }
+                                : function(v){ return v<=derive(k,35)?'ok':v<=derive(k,25)?'mid':'bad'; };
+  });
+  var metric = 'psnr', sortBy = 'op', selSp = 13, srcMode = 'py', tslice = 0;
+  var TSLICES = ['1 → 6 (Rows)','33 → 38 (Rows)','97 → 102 (Rows)'];
+  function lv(s){ return METRIC[metric].good(s[metric]); }
+  function fmt(s){ var v = s[metric]; return (metric==='psnr'? v.toFixed(1) : v) + METRIC[metric].unit; }
+
+  function rowHTML(s){
+    return '<button type="button" class="de-nav__item" data-sp="'+s.i+'"'+(s.i===selSp?' aria-current="page"':'')+' style="padding-left:24px"><i class="md-dot" data-lv="'+lv(s)+'"></i><span class="de-nav__text md-mono">'+esc(s.op)+'</span><i class="md-nav-meta">'+fmt(s)+'</i></button>';
+  }
+  function renderSp(){
+    var list = SPS.slice();
+    if (sortBy==='sim') list.sort(function(a,b){ return a.psnr-b.psnr; });
+    document.getElementById('sp-count').textContent = '112';
+    var html = '', last = null;
+    list.forEach(function(s){
+      if (sortBy==='op' && s.mod!==last){
+        last = s.mod;
+        html += '<div class="md-mod-head"><span class="md-mono">'+esc(s.mod)+'</span> <span class="md-sub">receipt_ocr.py:'+MOD_LINE(s.path[s.path.length-1])+'</span></div>';
+      }
+      html += rowHTML(s);
+    });
+    html += '<div class="de-nav__label">另有 95 个同步点未展开</div>'+
+      '<p class="md-sub" style="margin:6px 6px 0;line-height:1.6">示意：模块树、算子类型和源码行的粒度参考 Core AI Debugger 截图；数值、配对规则和颜色阈值是本 demo 的假设。「按执行顺序」是截图的排法，「按相似度」是本方案的设计。</p>';
+    document.getElementById('sp-list').innerHTML = html;
+    // 结构图：按模块分组（模块 › 子模块）
+    var mods = [], by = {};
+    SPS.forEach(function(s){ if(!by[s.mod]){by[s.mod]=[];mods.push(s.mod);} by[s.mod].push(s); });
+    document.getElementById('graph').innerHTML = '<p class="md-sub" style="margin:0 0 10px">算子节点图 · 箭头表示数据流 · shape 取自 Outputs · 计算单元示意 NPU（Reshape 在本例回落 CPU）</p>'+mods.map(function(m){
+      var hot = by[m].some(function(s){ return lv(s)==='bad'; });
+      return '<div class="md-module" data-hot="'+hot+'"><span class="md-module-name">'+esc(m)+(hot?' · 误差集中在这里':'')+'</span><div class="md-ops">'+
+        by[m].map(function(s){
+          var cu = (s.kind==='Reshape'?'CPU · 回落':'NPU');
+          return '<button type="button" class="md-op" data-sp="'+s.i+'" data-lv="'+lv(s)+'"'+(s.i===selSp?' data-sel="true"':'')+'>'+
+            '<span class="md-op__top"><span class="md-dot" data-lv="'+lv(s)+'"></span>'+esc(s.kind)+' '+s.id+'</span>'+
+            '<span class="md-op__meta">'+esc(s.io.out.shape)+'<br>'+cu+' · '+fmt(s)+'</span></button>';
+        }).join('')+
+        '</div></div>';
+    }).join('');
+    renderSrc();
+    renderInspector();
+  }
+
+  var ETS = [
+    [14,'<span class="kw">async</span> <span class="fn">recognize</span>(img: image.PixelMap): Promise&lt;Receipt&gt; {'],
+    [15,'  <span class="kw">const</span> input = <span class="kw">await</span> <span class="fn">preprocess</span>(img, 640);'],
+    [16,'  <span class="kw">const</span> out = <span class="kw">await</span> <span class="kw">this</span>.model.<span class="fn">predict</span>([input]);  <span class="cm">// 10:42:07 这次推理的输入已捕获</span>'],
+    [17,'  <span class="kw">return</span> <span class="fn">decodeReceipt</span>(out);']
+  ];
+  function renderSrc(){
+    var s = SPS[selSp], crumb = document.getElementById('src-crumb'), code = document.getElementById('src-code');
+    if (srcMode==='py'){
+      var sn = SNIP[s.snip];
+      crumb.textContent = '… › ' + s.path.slice(-3).join(' › ') + ' · receipt_ocr.py:' + s.line;
+      code.innerHTML = sn.lines.map(function(r){
+        var on = r[0]===s.line;
+        var same = SPS.filter(function(x){ return x.line===r[0] && x.snip===s.snip; });
+        var tag = '';
+        if (same.length && metric==='psnr'){
+          var v = on ? s.psnr : Math.min.apply(null, same.map(function(x){ return x.psnr; }));
+          tag = '<span class="md-sub" style="margin-left:auto;padding-right:12px;white-space:nowrap">'+v.toFixed(1)+' dB'+(on?'':'（该行最低）')+'</span>';
+        }
+        return '<div class="de-code-line"'+(on?' data-current="true"':'')+' style="display:flex;align-items:baseline"><span class="de-code-gutter">'+r[0]+'</span><span class="de-code-content">'+esc(r[1])+'</span>'+tag+'</div>';
+      }).join('');
+    } else {
+      crumb.textContent = 'entry › ets › pages › ReceiptScanPage.ets';
+      code.innerHTML = ETS.map(function(r){
+        var on = r[0]===16;
+        return '<div class="de-code-line"'+(on?' data-current="true"':'')+'><span class="de-code-gutter">'+r[0]+'</span><span class="de-code-content">'+r[1]+'</span></div>';
+      }).join('');
+    }
+  }
+
+  function renderInspector(){
+    var s = SPS[selSp]; if (!s) return;
+    var low3 = SPS.slice().sort(function(a,b){ return a.psnr-b.psnr; }).slice(0,3);
+    var ins = s.io.ins.map(function(x,k){ return '<dt class="md-mono">Values'+k+'</dt><dd>'+x.shape+' · '+x.size+'</dd>'; }).join('');
+    var h = ''+
+      '<div class="md-sec"><h4>'+esc(s.op)+'</h4><dl class="md-kv"><dt>算子</dt><dd>'+esc(s.kind)+' · int8 · NPU</dd><dt>模块</dt><dd class="md-mono">'+esc(s.path.join(' › '))+'</dd><dt>源码</dt><dd class="md-mono">receipt_ocr.py:'+s.line+'</dd></dl></div>'+
+      '<div class="md-sec"><h4>五种指标</h4><div class="md-metric">'+
+        ['psnr','mae','mse','maxabs','mrel'].map(function(k){ var v=s[k]; return '<span'+(k===metric?' data-cur="true"':'')+'>'+METRIC[k].label+'</span><span'+(k===metric?' data-cur="true"':'')+'>'+(k==='psnr'?v.toFixed(1)+' dB':v)+'</span>'; }).join('')+
+      '</div></div>'+
+      '<div class="md-sec"><h4>Inputs</h4><dl class="md-kv">'+ins+'</dl></div>'+
+      '<div class="md-sec"><h4>Outputs</h4><dl class="md-kv"><dt>Result</dt><dd>'+s.io.out.shape+' · '+s.io.out.size+'</dd></dl></div>'+
+      '<div class="md-sec"><h4>张量预览 · Result</h4>'+tensorBlock(s)+'</div>'+
+      '<div class="md-sec"><div class="md-ai"><header>'+ic('hm-ic-ide-ai填充','','color:inherit')+'相似度最低的模块是 '+esc(low3[0].mod)+'</header>'+
+        '示意：'+low3.map(function(x){ return esc(x.op)+' '+x.psnr.toFixed(1)+' dB'; }).join('、')+'。这几个算子在 int8 量化后的响应被压平，和「128.00 识别成 1280.00」一致。'+
+        '<div class="md-row"><button type="button" class="de-button de-button--primary de-button--s">这 3 个算子改 fp16 并复跑</button><button type="button" class="de-button de-button--secondary de-button--s" data-go="agent">交给 Agent 夜间调优</button></div></div>'+
+        '<p class="md-sub" style="margin:8px 0 0">逐层比对只能说明转换和量化有没有改变输出；识别得准不准，还要看评测集结果。</p></div>';
+    document.getElementById('inspector').innerHTML = h;
+    drawHeat(s);
+  }
+
+  function tensorBlock(s){
+    var modes = [['image','图像'],['split','并排'],['table','数值表']];
+    var chips = modes.map(function(m){ return '<button type="button" class="de-chip" aria-pressed="'+(tmode===m[0])+'" data-tmode="'+m[0]+'">'+m[1]+'</button>'; }).join('');
+    var head = '<dl class="md-kv" style="grid-template-columns:72px 1fr;margin:0 0 8px"><dt>格式</dt><dd class="md-mono">float32</dd><dt>形状</dt><dd class="md-mono">'+s.io.out.shape+'</dd><dt>切片</dt><dd><span class="de-select" style="width:170px"><select data-slice aria-label="切片">'+
+      TSLICES.map(function(t,k){ return '<option value="'+k+'"'+(k===tslice?' selected':'')+'>'+t+'</option>'; }).join('')+'</select></span></dd></dl>';
+    var body;
+    if (tmode==='table'){
+      var off = [0,32,96][tslice];
+      var vals = [[0.12,0.11],[0.87,0.85],[-0.41,-0.40],[2.16,2.10],[1.03,1.01],[-0.22,-0.19]];
+      body = '<table class="md-table" style="min-width:0"><thead><tr><th>行 · 列</th><th class="md-num">A · NPU</th><th class="md-num">B · 参考</th><th class="md-num">|A − B|</th></tr></thead><tbody>'+
+        vals.map(function(v,i){ var d = Math.abs(v[0]-v[1]); var bad = d>0.04; return '<tr'+(bad?' style="color:var(--color-error)"':'')+'><td class="md-mono">'+(off+i+1)+' · '+(i*71+5)+'</td><td class="md-num">'+v[0].toFixed(2)+'</td><td class="md-num">'+v[1].toFixed(2)+'</td><td class="md-num">'+d.toFixed(2)+'</td></tr>'; }).join('')+
+        '</tbody></table><p class="md-sub" style="margin:6px 0 0">数值为示意，标红的是差值较大的位置；切片只作用于数值表。</p>';
+    } else if (tmode==='split'){
+      body = '<div class="md-heat" style="grid-template-columns:1fr 1fr">'+
+        '<figure><figcaption><span>A · 真机 NPU int8</span></figcaption><canvas width="560" height="112" data-heat="a"></canvas></figure>'+
+        '<figure><figcaption><span>B · PyTorch fp32 参考</span></figcaption><canvas width="560" height="112" data-heat="b"></canvas></figure></div>';
+    } else {
+      body = '<div class="md-heat">'+
+        '<figure><figcaption><span>A · 真机 NPU int8</span><span class="md-mono">min −0.82 · max 3.91</span></figcaption><canvas width="560" height="112" data-heat="a"></canvas></figure>'+
+        '<figure><figcaption><span>差值 |A − B|</span><span class="md-mono">max '+s.maxabs+'</span></figcaption><canvas width="560" height="112" data-heat="d"></canvas></figure>'+
+        '<figure><figcaption><span>B · PyTorch fp32 参考</span><span class="md-mono">min −0.80 · max 3.88</span></figcaption><canvas width="560" height="112" data-heat="b"></canvas></figure></div>';
+    }
+    return head+'<div class="md-row" style="gap:6px;margin:0 0 8px">'+chips+'</div>'+body;
+  }
+  var tmode = 'image';
+  document.getElementById('inspector').addEventListener('click', function(e){
+    var b = e.target.closest('[data-tmode]'); if (!b) return;
+    tmode = b.getAttribute('data-tmode'); renderInspector();
+  });
+  document.getElementById('inspector').addEventListener('change', function(e){
+    var t = e.target.closest('[data-slice]'); if (!t) return;
+    tslice = +t.value; renderInspector();
+  });
+
+  function drawHeat(s){
+    var err = cssVar('--color-error'), pri = cssVar('--surface-primary'), bg = cssVar('--surface-field');
+    var amp = Math.min(1, Math.pow(10,-s.psnr/20)*14);
+    document.querySelectorAll('canvas[data-heat]').forEach(function(c){
+      var k = c.getAttribute('data-heat'), g = c.getContext('2d'), W=c.width, H=c.height, cw=8, ch=8;
+      g.fillStyle = bg; g.fillRect(0,0,W,H);
+      for (var y=0;y<H;y+=ch) for (var x=0;x<W;x+=cw){
+        var base = (Math.sin(x/37)+Math.cos(y/19+x/90)+2)/4;
+        var hot = Math.exp(-(Math.pow((x-360)/60,2)+Math.pow((y-56)/26,2)));
+        var v;
+        if (k==='b') v = base;
+        else if (k==='a') v = Math.max(0, base - hot*amp*0.9);
+        else v = hot*amp + ((x*7+y*13)%17)/400;
+        g.globalAlpha = Math.max(.04, Math.min(1, v));
+        g.fillStyle = k==='d' ? err : pri;
+        g.fillRect(x,y,cw-1,ch-1);
+      }
+      g.globalAlpha = 1;
+    });
+  }
+  document.getElementById('sp-list').addEventListener('click', function(e){ var b=e.target.closest('[data-sp]'); if(!b) return; selSp=+b.getAttribute('data-sp'); renderSp(); });
+  document.getElementById('graph').addEventListener('click', function(e){ var b=e.target.closest('[data-sp]'); if(!b) return; selSp=+b.getAttribute('data-sp'); renderSp(); });
+  document.querySelectorAll('[data-sort]').forEach(function(b){ b.addEventListener('click', function(){ sortBy=b.getAttribute('data-sort'); document.querySelectorAll('[data-sort]').forEach(function(x){x.setAttribute('aria-pressed', x===b);}); renderSp(); }); });
+  document.querySelectorAll('[data-code]').forEach(function(b){ b.addEventListener('click', function(){ srcMode=b.getAttribute('data-code'); document.querySelectorAll('[data-code]').forEach(function(x){x.setAttribute('aria-pressed', x===b);}); renderSrc(); }); });
+  document.getElementById('metric').addEventListener('change', function(e){ metric = e.target.value; renderSp(); });
+
+  /* ---------------- 主题 ---------------- */
+  var themeBtn = document.getElementById('theme-btn'), themeLabel = document.getElementById('theme-label');
+  function setTheme(t){
+    root.setAttribute('data-theme', t); stage.setAttribute('data-theme', t);
+    document.getElementById('scene-tabs').setAttribute('data-theme', t);
+    themeLabel.textContent = t==='dark' ? '浅色' : '深色';
+    themeBtn.querySelector('use').setAttribute('href', t==='dark' ? '#i-sun' : '#i-moon');
+    drawShot(); renderInspector(); if (typeof renderLanes==='function') renderLanes();
+  }
+  themeBtn.addEventListener('click', function(){ setTheme(root.getAttribute('data-theme')==='dark' ? 'light' : 'dark'); });
+
+  renderCap(); renderSp();
+  var start = (location.hash||'').replace('#','');
+  go(HINT[start] ? start : 'trace');
+})();
+</script>
+</body>
+</html>
