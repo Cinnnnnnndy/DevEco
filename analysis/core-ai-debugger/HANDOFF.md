@@ -48,7 +48,7 @@
 
 用户要求（四条）及结果：
 
-1. **能力链路复用 pto-design-system 的 swimlane pattern** —— 已完成。
+1. **能力链路复用 pto-design-system 的 swimlane-task（canvas `drawTaskBar` / tooltip；vendored 于 `demos/_shared/pto-swimlane-task.js`）** —— 已完成。
    - 参考：`github.com/yinyucheng0601/pto-design-system`，用户给的 `swimlane/` 只有 `styles.css`，完整 pattern 在 `patterns/swimlane-task/`。
    - 改动：泳道名列 + 时间刻度头 + 实色条（模型条带 IN/OUT 端头）+ 首个错误红线与旗标 + 悬停提示 + 点选淡化其他泳道。泳道数据改为真实毫秒（ocr 83 ms / 超分 146 ms / 记一笔 548 ms / 查账单 377 ms）。
    - 左侧「AI 能力」列表：选中的能力展开为链路小导图，点某一步会联动选中对应泳道。（原 pattern 没有导图，这部分是按同一视觉自行设计的。）

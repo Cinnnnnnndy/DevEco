@@ -38,6 +38,18 @@ def main():
         return '<style>/* inlined: %s */\n%s\n</style>' % (href, read_css(os.path.join(base, href), seen))
     html = re.sub(r'<link rel="stylesheet" href="([^"]+)"\s*/?>', link, html)
 
+    # 本地脚本：内联相对路径的 <script src="...">（跳过 http(s) 与已有 inline）
+    def script_src(m):
+        src = m.group(1).split('?')[0]
+        if src.startswith('http') or src.startswith('//'):
+            return m.group(0)
+        path = os.path.normpath(os.path.join(base, src))
+        if not os.path.exists(path):
+            return m.group(0)
+        body = open(path, encoding='utf-8').read()
+        return '<script>/* inlined: %s */\n%s\n</script>' % (src, body)
+    html = re.sub(r'<script\s+src="([^"]+)"\s*>\s*</script>', script_src, html)
+
     # 图标：把 sprite 引用改成页内 #id，并只内联用到的 symbol
     sprite_rel = os.path.relpath(SPRITE, base).replace(os.sep, '/')
     ids = set(re.findall(re.escape(sprite_rel) + r'#([^"\'<\s]+)', html))
