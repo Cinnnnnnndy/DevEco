@@ -13,7 +13,7 @@
 
 | 目录 / 文件 | 是什么 |
 |---|---|
-| `index.html` + `site/` | 工作台首页。条目登记在 `site/catalog.js`，样式 `site/launcher.css`，交互 `site/launcher.js`，缩略图 `site/thumbs/`，出图脚本 `site/tools/thumb.py` |
+| `index.html` + `site/` | 工作台首页。条目登记在 `site/catalog.js`，首页外壳是设计系统 S5 欢迎页（`site/home.css` + `design-system/tokens`），交互 `site/launcher.js`；其他文档页仍用 `site/launcher.css`。缩略图 `site/thumbs/`，出图脚本 `site/tools/thumb.py` |
 | `demos/<NN-slug>/index.html` | 创新点的界面稿 demo：01–21 编号与《创新方向》deck 一致，22、28 是版本需求，23–27 是新一轮规划重点，29 是对照友商更新补的 Agent 本地化，30 是折叠屏鸿蒙电脑上开发，31 是 Agent 工作台（AI Coding 下的默认视图蓝本）。整页即软件，能点 |
 | `demos/_shared/` | 所有 demo 共用的 IDE 外壳：`frame.js`（Header / 侧栏 / 状态栏 / 项目树 / 示例代码 / 面板开合 / 主题 / Tooltip / 顶栏 Agent 胶囊 / 「工作台」入口，并自动引入 `ai.css`）、`frame.css`（demo 层组件）、`guide.js`（页面标注与「这一页解决什么」场景卡）、`stage.js`（多设备台前调度）、`workspace.js/.css`（Agent 工作台外壳） |
 | `analysis/ablation/` | 终轮消融记录：每个 demo 一份（没有 / 有 / 多 Agent 三种做法 + 元素·结果·依据），`build.py` 汇成 `index.html` |
