@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="../../deveco-intui-kit/src/tokens.css">
 <link rel="stylesheet" href="../../site/launcher.css">
 <link rel="stylesheet" href="../../design-system/tokens/index.css">
+<link rel="stylesheet" href="../_shared/pto-model-graphviz.css">
 <style>
 :root{color-scheme:light}
 :root[data-theme="dark"]{color-scheme:dark}
@@ -137,23 +138,14 @@
 .md-table .md-num{font-family:var(--font-mono);text-align:right}
 .md-table td.md-best{font-weight:600}
 
-/* 结构图：算子节点 + 数据流 */
-.md-graph{flex:1;min-height:0;overflow:auto;padding:14px 18px;background:var(--surface-editor)}
-.md-module{position:relative;margin:0 0 14px;padding:26px 12px 12px;border-radius:10px;background:var(--surface-window);border:1px solid var(--line)}
-.md-module > .md-module-name{position:absolute;left:12px;top:6px;font-family:var(--font-mono);font-size:11px;color:var(--text-tertiary)}
-.md-module[data-hot="true"]{background:color-mix(in srgb,var(--color-error) 8%,var(--surface-window));border-color:color-mix(in srgb,var(--color-error) 35%,var(--line))}
-.md-module[data-hot="true"] > .md-module-name{color:var(--color-error)}
-.md-ops{display:flex;flex-wrap:wrap;gap:10px 0;align-items:stretch}
-.md-op{position:relative;display:inline-flex;flex-direction:column;justify-content:center;gap:2px;min-width:132px;min-height:52px;margin-right:28px;padding:6px 10px;border-radius:6px;background:var(--surface-field);color:var(--text-primary);font:inherit;font-family:var(--font-mono);font-size:11.5px;text-align:left;cursor:pointer;border:1px solid var(--line)}
-.md-op + .md-op::before{content:"";position:absolute;left:-22px;top:50%;width:20px;height:2px;background:var(--line)}
-.md-op + .md-op::after{content:"";position:absolute;left:-6px;top:calc(50% - 3px);width:0;height:0;border-top:4px solid transparent;border-bottom:4px solid transparent;border-left:5px solid var(--text-tertiary)}
-.md-op[data-sel="true"]{border-color:var(--surface-primary);background:color-mix(in srgb,var(--surface-primary) 10%,var(--surface-field));box-shadow:0 0 0 1px var(--surface-primary)}
-.md-op__top{display:flex;align-items:center;gap:6px;font-weight:600}
-.md-op__meta{font-size:10px;color:var(--text-tertiary);line-height:1.35}
-.md-op[data-lv="bad"]{border-color:color-mix(in srgb,var(--color-error) 50%,var(--line))}
+/* 结构图：复用 pto model-graphviz（禁止本地重画算子节点 / 边） */
+.md-graph{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:var(--surface-editor)}
+.md-graph__head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--surface-window);font-size:12px;color:var(--text-secondary)}
+.md-graph__head strong{color:var(--text-primary);font-weight:600}
+.md-graph__stage{flex:1;min-height:0;position:relative}
+.md-graph .pto-model-graphviz-stage{position:absolute;inset:0;height:100%;min-height:0;border:0;border-radius:0;background:var(--surface-editor)}
 .md-sw__lane[data-opsub]{padding-left:28px}
 .md-sw__lane[data-opsub] .md-sw__name{font-weight:500;font-family:var(--font-mono);font-size:11px}
-.md-op small{font-family:var(--font-mono);font-size:10.5px;color:var(--text-tertiary)}
 
 /* 张量热力图 */
 .md-heat{display:grid;grid-template-columns:1fr;gap:8px}
@@ -184,7 +176,9 @@
 .md-session .md-pair strong{font-size:12px;font-weight:600;color:var(--text-primary);white-space:nowrap}
 .md-body[data-pane="compare"]{min-height:0;height:100%}
 .md-body[data-pane="compare"] .md-col{min-height:0;overflow:hidden}
-.md-body[data-pane="compare"] .md-graph{max-height:240px;overflow:auto}
+.md-body[data-pane="compare"] .md-graph{max-height:none;min-height:480px;flex:2.4}
+.md-body[data-pane="compare"] .de-bottom-pane{min-height:120px;flex:0.55}
+.md-graph__crumb{font-family:var(--font-mono);font-size:11px;color:var(--text-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:48vw}
 .md-body[data-pane="compare"] .de-aside{overflow:auto;min-height:0}
 .md-body[data-pane="compare"] .md-table{table-layout:fixed}
 .md-body[data-pane="compare"] .md-table th,.md-body[data-pane="compare"] .md-table td{overflow:hidden;text-overflow:ellipsis}
@@ -351,12 +345,19 @@
                 <option value="psnr">PSNR (dB)</option><option value="mae">MAE</option><option value="mse">MSE</option><option value="maxabs">Max Abs Error</option><option value="mrel">Mean Relative</option>
               </select></span>
             </div>
-            <div class="md-graph" id="graph"></div>
+            <div class="md-graph pto-model-graphviz-host" id="graph">
+              <div class="md-graph__head">
+                <span><strong>结构视图</strong> · PyPTO openPangu-Flash skill_graph · Structure / Source / Inspector 同步</span>
+                <span class="md-graph__crumb" id="graph-crumb" title="模块路径">OpenPangu-Flash</span>
+                <span class="md-sub" id="graph-hint">滚轮缩放 · 拖动画布</span>
+              </div>
+              <div class="md-graph__stage"><div class="pto-model-graphviz-stage" id="graph-stage" aria-label="算子图"></div></div>
+            </div>
             <div class="de-splitter de-splitter--h" role="separator" aria-orientation="horizontal" aria-label="调整高度"></div>
             <section class="de-bottom-pane" style="min-height:196px;border-top:0">
               <div class="de-bottom-pane__bar">
                 <div class="md-row" style="gap:6px">
-                  <button type="button" class="de-chip" aria-pressed="true" data-code="py">模型源码 · receipt_ocr.py</button>
+                  <button type="button" class="de-chip" aria-pressed="true" data-code="py">模型源码 · openpangu_v2.py</button>
                   <button type="button" class="de-chip" aria-pressed="false" data-code="ets">调用处 · ReceiptScanPage.ets</button>
                 </div>
                 <span class="md-sub" id="src-crumb"></span>
@@ -472,6 +473,8 @@ gate:  psnr_min=30dB  acc_drop_max=0.5%  device=Mate80Pro/npu</div>
 </div>
 
 <script src="../_shared/pto-swimlane-task.js"></script>
+<script src="../_shared/pto-model-graphviz.js"></script>
+<script src="../_shared/pto-openpangu-flash-skill-graph.js"></script>
 <script>
 (function(){
   var Q = '"';
@@ -487,7 +490,7 @@ gate:  psnr_min=30dB  acc_drop_max=0.5%  device=Mate80Pro/npu</div>
   };
   var CAPTION = {
     trace:'<b>看点：</b>调试对象是应用的「能力」，不是一个模型文件。泳道把一次能力调用拆成 ArkUI 事件 → ArkTS 预处理 → 模型推理 → 后处理 → 渲染；点选推理泳道可展开算子子泳道；任务条复用 pto swimlane-task（canvas IN/compute/OUT）。用户手动改过结果的推理会被标出来，可一键存为评测样本或带着输入打开模型比对。左侧切到「意图 · 记一笔」，看系统智能体调用应用时的链路。',
-    compare:'<b>看点：</b>对齐 Apple Core AI Debugger 比对能力——同步点配对（A↔B）、绿/黄/红阈值、按相似度或执行顺序排序、五种指标随选着色、模块归组节点图、源码行旁标分数、张量 Table/Image/Split（A · |A−B| · B）。鸿蒙多两件事：跳回 ArkTS 调用处；AI 按模块归纳并给出混合精度方案。',
+    compare:'<b>看点：</b>对齐 Apple Core AI Debugger——同步点 A↔B、metric-aware 着色、Structure / Source / Inspector 联动。结构视图<strong>直接调用</strong> PyPTO3 <code>openpangu_2_0_flash_model_architecture_skill_graph</code>（72 节点 / 6 模块簇），经 <code>PtoModelGraphvizPattern.renderController</code> 渲染；同步点由 schema 算子 × decoder 层展开模拟，禁止手摆稀疏图。鸿蒙多两件事：跳回 ArkTS 调用处；AI 按模块归纳混合精度方案。',
     agent:'<b>看点：</b>屏蔽 IDE 底座。调试能力以 CLI / MCP 开放——任意 Agent 可调，DevEco Code 预装即用。Agent 自己转换、上真机、逐算子比对、按评测集验收，最后给一张结论卡；同一份报告可以在 IDE 里打开。访谈中三端团队已经不打开 IDE，只看结果和门禁是否通过（I02）。'
   };
   function go(s){
@@ -963,83 +966,116 @@ gate:  psnr_min=30dB  acc_drop_max=0.5%  device=Mate80Pro/npu</div>
     g.strokeStyle = cssVar('--color-error'); g.lineWidth = 3; g.strokeRect(52, 192, 104, 30);
   }
 
-  /* ---------------- 场景 ②：同步点数据（粒度对齐 Core AI Debugger 截图：模块树 → 算子 → 源码行 → 张量；数值为示意） ---------------- */
-  var BASE = ['ReceiptOCR 1'];
-  function STAGE(k, j){ return BASE.concat(['Backbone 1','Stage '+k,'Block '+j,'Attention 1']); }
-  var HEADP = BASE.concat(['Head 1']);
-  var NECKP = BASE.concat(['Neck 1','FPN 1']);
-  var SHAPE = {
-    Sdpa:{ ins:[{shape:'1×16×200×64 float32',size:'800 KB'},{shape:'1×16×200×64 float32',size:'800 KB'},{shape:'1×16×200×64 float32',size:'800 KB'}], out:{shape:'1×16×200×64 float32',size:'800 KB'} },
-    Pad:{ ins:[{shape:'1×8×200×200 float32',size:'1.2 MB'}], out:{shape:'1×8×201×200 float32',size:'1.2 MB'} },
-    Concat:{ ins:[{shape:'1×200×128 float32',size:'100 KB'},{shape:'1×200×128 float32',size:'100 KB'},{shape:'1×200×128 float32',size:'100 KB'},{shape:'1×200×128 float32',size:'100 KB'}], out:{shape:'1×200×512 float32',size:'400 KB'} },
-    Reshape:{ ins:[{shape:'1×200×512 float32',size:'400 KB'}], out:{shape:'1×200×8×64 float32',size:'400 KB'} }
-  };
-  /* [算子编号, 类型, 名称, 模块路径, 源码行, 代码片段, 相似度 dB] —— 顺序与截图列表一致 */
-  var RAW = [
-    ['0x1C2D','Sdpa','scaled_dot_product_attention_64',STAGE(1,3),754,'att',24.62],
-    ['0x1C50','Sdpa','scaled_dot_product_attention_65',STAGE(1,4),754,'att',30.30],
-    ['0x1E63','Sdpa','scaled_dot_product_attention_66',STAGE(2,1),754,'att',27.69],
-    ['0x1E86','Sdpa','scaled_dot_product_attention_67',STAGE(2,2),754,'att',29.57],
-    ['0x1EEE','Pad','constant_pad_nd_28',HEADP,42,'head',42.70],
-    ['0x1EEF','Pad','constant_pad_nd_29',HEADP,42,'head',22.84],
-    ['0x1F0C','Sdpa','scaled_dot_product_attention_68',STAGE(2,3),754,'att',26.41],
-    ['0x1F3B','Sdpa','scaled_dot_product_attention_69',STAGE(2,4),754,'att',30.10],
-    ['0x1F7E','Sdpa','scaled_dot_product_attention_70',STAGE(3,1),754,'att',23.42],
-    ['0x2021','Concat','cat_85',NECKP,34,'fpn',18.73],
-    ['0x202F','Concat','cat_86',NECKP,34,'fpn',17.42],
-    ['0x203D','Concat','cat_87',NECKP,34,'fpn',14.13],
-    ['0x204B','Concat','cat_88',NECKP,34,'fpn',15.29],
-    ['0x204D','Concat','cat_89',NECKP,34,'fpn',16.03],
-    ['0x205D','Reshape','mul_348',NECKP,35,'fpn',14.06],
-    ['0x2067','Reshape','mul_349',NECKP,35,'fpn',14.92],
-    ['0x2078','Concat','cat_90',NECKP,34,'fpn',16.66]
-  ];
+  /* ---------------- 场景 ②：同步点 = PyPTO skill_graph 算子 × decoder 层展开（指标示意，布局不手摆） ---------------- */
+  var SK = window.PtoOpenPanguFlashSkillGraph;
+  if (!SK) throw new Error('[demo33] missing PtoOpenPanguFlashSkillGraph — load pto-openpangu-flash-skill-graph.js');
   var SNIP = {
     att:{ lines:[
-      [748,'if self.window_size > 0:'],[749,'    h, w = x.shape[1], x.shape[2]'],[750,'    # 分块做注意力，控制显存'],[751,'    x, pad_hw = window_partition(x, self.window_size)'],[752,''],[753,'    pos = self.rotary_emb()'],[754,'    x, _ = self.attn(x, pos, **kwargs)  # Sdpa'],[755,''],[756,'    if self.window_size > 0:']
+      [748,'if layer_id in self.dsa_layers:'],[749,'    q, k, v = self.mla.projections(x)'],[750,'    # Sparse MLA + DSA indexer'],[751,'    idx = self.dsa_indexer(q, k)'],[752,''],[753,'    pos = self.rotary_emb(positions)'],[754,'    x = self.attention_core(q, k, v, idx, pos)  # FlashAttention'],[755,''],[756,'    x = self.o_proj(x)']
     ]},
     head:{ lines:[
-      [40,'    digit = self.head.digit.conv(feat)'],[41,'    box = self.head.box.conv(feat)'],[42,'    mask = F.pad(rpb, (0, 0, 1, 0), mode="constant", value=0)'],[43,'    mask = mask.masked_fill(pad_mask, 0)'],[44,'    return digit, box, mask']
+      [40,'class VocabParallelEmbedding(nn.Module):'],[41,'    def forward(self, input_ids):'],[42,'        return F.embedding(input_ids, self.weight)'],[43,'    # causal conv / local context'],[44,'    return self.causal_conv(hidden)']
     ]},
     fpn:{ lines:[
-      [30,'    # FPN：融合三层特征，小字号数字主要靠 p3'],[31,'    p5 = self.neck.fpn.conv1(c5)'],[32,'    p4 = self.neck.fpn.conv2(c4 + up(p5))'],[33,'    p3 = self.neck.fpn.conv3(c3 + up(p4))'],[34,'    f = torch.cat([p3, up(p4), up(p5)], 1)'],[35,'    f = f.reshape(1, 200, 512)'],[36,'    return self.head(f)']
+      [30,'# Dense MLP then MoE FFN (first_k_dense_replace)'],[31,'gate_up = self.dense_gate_up(x)'],[32,'x = self.dense_silu(gate_up)'],[33,'x = self.dense_down(x)'],[34,'topk = self.route_topk(self.router_gate(x))'],[35,'y = self.moe_combine(self.routed_expert_bank(x, topk), self.shared_expert_mlp(x))'],[36,'return self.post_mlp_norm(y)']
     ]}
   };
+  function snipFor(typeLabel){
+    var t = String(typeLabel || '');
+    if (/Attention|Indexer|Rotary|RoPE/i.test(t)) return 'att';
+    if (/Embed|CausalConv|Conv1D/i.test(t)) return 'head';
+    return 'fpn';
+  }
+  function lineFor(snip){ return snip==='att' ? 754 : snip==='head' ? 42 : 34; }
+  function shapeFor(typeLabel){
+    if (/Attention|Indexer/i.test(typeLabel||'')) {
+      return { ins:[{shape:'1×16×T×128 float16',size:'1.0 MB'},{shape:'1×16×T×128 float16',size:'1.0 MB'},{shape:'1×16×T×128 float16',size:'1.0 MB'}], out:{shape:'1×16×T×128 float16',size:'1.0 MB'} };
+    }
+    if (/Embed/i.test(typeLabel||'')) {
+      return { ins:[{shape:'1×T int64',size:'8 KB'}], out:{shape:'1×T×4096 float16',size:'8.0 MB'} };
+    }
+    return { ins:[{shape:'1×T×4096 float16',size:'8.0 MB'}], out:{shape:'1×T×4096 float16',size:'8.0 MB'} };
+  }
+  /* 热点算子：低 PSNR（对齐 Apple 红/黄同步点密度） */
+  var HOT_PSNR = {
+    attention_core: 23.42, dsa_indexer: 24.62, o_proj: 26.41, q_b_proj: 27.69, kv_b_proj: 29.57,
+    moe_combine: 14.13, router_gate: 15.29, route_topk: 16.03, routed_expert_bank: 14.92,
+    dense_down: 18.73, dense_gate_up: 22.84, shared_expert_mlp: 17.42
+  };
+  var FEATURED_IDS = Object.keys(HOT_PSNR);
+  var LAYER_SAMPLES = [0,3,6,12,18,24,30,36,42];
   var MOD_LINE = function(seg){
-    if (/^Attention/.test(seg)) return 754;
-    if (/^(Block|Stage)/.test(seg)) return 844;
-    if (/^Backbone/.test(seg)) return 1052;
-    if (/^FPN/.test(seg)) return 30;
-    if (/^Head/.test(seg)) return 40;
+    if (/Attention|MLA|Indexer/i.test(seg)) return 754;
+    if (/MoE|FFN|MLP|Dense/i.test(seg)) return 34;
+    if (/Decoder|Causal/i.test(seg)) return 120;
+    if (/Embed|Token/i.test(seg)) return 42;
     return 1;
   };
-  var SPS = RAW.map(function(r, i){
-    var p = r[3];
-    return { i:i, id:r[0], kind:r[1], name:r[2], op:r[1]+' '+r[0], path:p, mod:p.slice(-2).join(' › '), line:r[4], snip:r[5], psnr:r[6], io:SHAPE[r[1]], featured:true };
+  function hash01(str){
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0) / 4294967296;
+  }
+  function makeSp(opNode, layer, featured){
+    var path = ['OpenPangu-Flash'].concat(SK.modulePathFor(opNode.id));
+    if (layer != null) path = path.concat(['Layer ' + layer]);
+    var kind = opNode.typeLabel || 'Op';
+    var snip = snipFor(kind);
+    var psnr = HOT_PSNR[opNode.id] != null
+      ? HOT_PSNR[opNode.id] + (layer != null ? (hash01(opNode.id + '@' + layer) - 0.5) * 4 : 0)
+      : 36 + hash01(opNode.id + ':' + (layer == null ? 't' : layer)) * 8;
+    var idHex = '0x' + (0x1C00 + Math.floor(hash01(opNode.id + '/' + layer) * 0x2FFF)).toString(16).toUpperCase();
+    return {
+      nodeId: opNode.id,
+      layer: layer,
+      id: idHex,
+      kind: kind,
+      name: opNode.id + (layer == null ? '' : '_L' + layer),
+      op: opNode.label + (layer == null ? '' : ' · L' + layer),
+      path: path,
+      mod: path.slice(-2).join(' › '),
+      line: lineFor(snip),
+      snip: snip,
+      psnr: +Number(psnr).toFixed(2),
+      io: shapeFor(kind),
+      featured: !!featured
+    };
+  }
+  var SPS = [];
+  SK.opNodes().forEach(function(n){
+    SPS.push(makeSp(n, null, FEATURED_IDS.indexOf(n.id) >= 0));
   });
-  /* 补齐其余同步点（绿点居多），总计数对齐 112；展开后可滚动浏览 */
-  (function padSyncPoints(){
-    var kinds = ['Conv','Sdpa','Add','Mul','Relu','Pad','Concat','Reshape'];
-    var shapes = SHAPE;
-    var i0 = SPS.length;
-    for (var n = 0; n < 95; n++){
-      var stage = 1 + (n % 4), block = 1 + ((n/4)|0) % 4;
-      var kind = kinds[n % kinds.length];
-      var path = (kind==='Pad' || kind==='Concat' || kind==='Reshape')
-        ? (kind==='Pad' ? HEADP : NECKP)
-        : STAGE(stage, block);
-      var psnr = 36 + (n % 9) * 0.7 + (n % 3) * 0.15;
-      var id = '0x' + (0x2100 + n).toString(16).toUpperCase();
-      var name = kind.toLowerCase() + '_' + (100 + n);
-      var io = shapes[kind] || shapes.Sdpa;
-      if (!shapes[kind]) io = { ins:[{shape:'1×200×512 float32',size:'400 KB'}], out:{shape:'1×200×512 float32',size:'400 KB'} };
-      SPS.push({ i:i0+n, id:id, kind:kind, name:name, op:kind+' '+id, path:path, mod:path.slice(-2).join(' › '), line:kind==='Pad'?42:(kind==='Concat'||kind==='Reshape'?34:754), snip:kind==='Pad'?'head':(kind==='Concat'||kind==='Reshape'?'fpn':'att'), psnr:+psnr.toFixed(2), io:io, featured:false });
+  (function expandLayers(){
+    var focusLayers = {0:1, 12:1, 24:1, 42:1};
+    var focusOps = {attention_core:1, dsa_indexer:1, moe_combine:1, router_gate:1, dense_down:1};
+    LAYER_SAMPLES.forEach(function(L){
+      FEATURED_IDS.forEach(function(id){
+        var n = SK.raw.nodes.find(function(x){ return x.id === id && x.kind === 'op'; });
+        if (!n) return;
+        /* 默认列表 ≈ Apple 重点同步点密度；其余层实例进「展开」 */
+        var featured = !!focusLayers[L] && !!focusOps[id];
+        SPS.push(makeSp(n, L, featured));
+      });
+    });
+  })();
+  (function padTo112(){
+    var i = 0;
+    var ops = SK.opNodes();
+    while (SPS.length < 112 && i < 400){
+      var n = ops[i % ops.length];
+      var L = LAYER_SAMPLES[i % LAYER_SAMPLES.length];
+      if (!SPS.some(function(s){ return s.nodeId === n.id && s.layer === L; })) {
+        SPS.push(makeSp(n, L, false));
+      }
+      i++;
     }
   })();
-  SPS.forEach(function(s){
+  SPS.forEach(function(s, i){
+    s.i = i;
     var e = Math.pow(10, -s.psnr/20);
     s.mae = +(e*0.9).toFixed(4); s.mse = +(e*e*1.3).toFixed(6); s.maxabs = +(e*7.5).toFixed(3); s.mrel = +(e*2.1).toFixed(4);
   });
+  var RAW = SPS.filter(function(s){ return s.featured; });
   function derive(k, psnr){ var e = Math.pow(10,-psnr/20); return {mae:e*0.9, mse:e*e*1.3, maxabs:e*7.5, mrel:e*2.1}[k]; }
   var METRIC = { psnr:{label:'PSNR', unit:' dB', higherBetter:true}, mae:{label:'MAE', unit:'', higherBetter:false}, mse:{label:'MSE', unit:'', higherBetter:false}, maxabs:{label:'Max Abs', unit:'', higherBetter:false}, mrel:{label:'Mean Rel', unit:'', higherBetter:false} };
   Object.keys(METRIC).forEach(function(k){
@@ -1049,16 +1085,16 @@ gate:  psnr_min=30dB  acc_drop_max=0.5%  device=Mate80Pro/npu</div>
       ? { ok:'≥ 35 dB', mid:'25–35 dB', bad:'< 25 dB' }
       : { ok:'≤ '+derive(k,35).toPrecision(2), mid:'≤ '+derive(k,25).toPrecision(2), bad:'> '+derive(k,25).toPrecision(2) };
   });
-  var metric = 'psnr', sortBy = 'op', selSp = 13, srcMode = 'py', tslice = 0, session = 'ref', showAllSp = false;
+  var metric = 'psnr', sortBy = 'op', selSp = Math.max(0, SPS.findIndex(function(s){ return s.featured && s.psnr < 25; })), srcMode = 'py', tslice = 0, session = 'ref', showAllSp = false;
   var TSLICES = ['1 → 6 (Rows)','33 → 38 (Rows)','97 → 102 (Rows)'];
   var SESSION = {
     ref:{
-      a:'Mate 80 Pro · NPU · receipt_ocr_int8.ms',
-      b:'参考 · PyTorch fp32 · ref.intermediates',
+      a:'Mate 80 Pro · NPU · openpangu_flash_int8.ms',
+      b:'参考 · PyTorch fp32 · openpangu_flash.intermediates',
       note:'Validate against a reference run'
     },
     cfg:{
-      a:'Mate 80 Pro · NPU · receipt_ocr_int8.ms',
+      a:'Mate 80 Pro · NPU · openpangu_flash_int8.ms',
       b:'Mate 80 Pro · CPU · 同模型同输入',
       note:'Validate across configurations'
     }
@@ -1112,7 +1148,7 @@ gate:  psnr_min=30dB  acc_drop_max=0.5%  device=Mate80Pro/npu</div>
     list.forEach(function(s){
       if (sortBy==='op' && s.mod!==last){
         last = s.mod;
-        html += '<div class="md-mod-head"><span class="md-mono">'+esc(s.mod)+'</span> <span class="md-sub">receipt_ocr.py:'+MOD_LINE(s.path[s.path.length-1])+'</span></div>';
+        html += '<div class="md-mod-head"><span class="md-mono">'+esc(s.mod)+'</span> <span class="md-sub">openpangu_v2.py:'+MOD_LINE(s.path[s.path.length-1])+'</span></div>';
       }
       html += rowHTML(s);
     });
@@ -1123,23 +1159,117 @@ gate:  psnr_min=30dB  acc_drop_max=0.5%  device=Mate80Pro/npu</div>
     }
     html += '<p class="md-sub" style="margin:0 10px 10px;line-height:1.6">同步点 = 真机算子 ↔ '+(session==='ref'?'PyTorch 参考算子':'另一配置同名算子')+'。阈值随当前指标变化（对齐 Core AI Debugger）。</p>';
     document.getElementById('sp-list').innerHTML = html;
-    var mods = [], by = {};
-    /* 结构图只画重点同步点，避免展开 112 个时把工作区撑爆 */
-    var graphSrc = SPS.filter(function(s){ return s.featured; });
-    graphSrc.forEach(function(s){ if(!by[s.mod]){by[s.mod]=[];mods.push(s.mod);} by[s.mod].push(s); });
-    document.getElementById('graph').innerHTML = '<p class="md-sub" style="margin:0 0 10px">结构视图 · 算子节点 + 数据流 · 选中同步点后 Structure / Source / Inspector 同步（对齐 Core AI Debugger）</p>'+mods.map(function(m){
-      var hot = by[m].some(function(s){ return lv(s)==='bad'; });
-      return '<div class="md-module" data-hot="'+hot+'"><span class="md-module-name">'+esc(m)+(hot?' · 误差集中在这里':'')+'</span><div class="md-ops">'+
-        by[m].map(function(s){
-          var cu = (s.kind==='Reshape'?'CPU · 回落':'NPU');
-          return '<button type="button" class="md-op" data-sp="'+s.i+'" data-lv="'+lv(s)+'"'+(s.i===selSp?' data-sel="true"':'')+'>'+
-            '<span class="md-op__top"><span class="md-dot" data-lv="'+lv(s)+'"></span>'+esc(s.kind)+' '+s.id+'</span>'+
-            '<span class="md-op__meta">'+esc(s.io.out.shape)+'<br>'+cu+' · '+fmt(s)+'</span></button>';
-        }).join('')+
-        '</div></div>';
-    }).join('');
+    renderOpGraph();
     renderSrc();
     renderInspector();
+  }
+
+  var graphCtrl = null;
+  var graphPaintKey = '';
+  function graphNodeId(s){ return s.nodeId; }
+  function colorKeyFor(s){
+    var k = String(s.kind || s.nodeId || '');
+    if (/Attention|Indexer|RoPE|Rotary/i.test(k)) return 'sem:attention';
+    if (/MoE|Expert|Router|Gate|MLP|FFN|Silu|Dense/i.test(k)) return 'sem:mlp';
+    if (/Embed|LM|Head|Norm/i.test(k)) return 'sem:head';
+    if (/Linear|Proj|Conv/i.test(k)) return 'sem:linear';
+    return 'sem:op';
+  }
+  function buildOpGraph(){
+    /* 直接调用 PyPTO skill_graph：保留官方坐标 / 簇，只叠加比对指标 */
+    var metricsById = {};
+    var clusterPriority = {};
+    var byNode = {};
+    SPS.forEach(function(s){
+      if (!byNode[s.nodeId]) byNode[s.nodeId] = [];
+      byNode[s.nodeId].push(s);
+    });
+    Object.keys(byNode).forEach(function(nid){
+      var worst = byNode[nid].slice().sort(worseFirst)[0];
+      var lvl = lv(worst);
+      metricsById[nid] = {
+        label: fmt(worst),
+        reportPriority: lvl === 'bad' ? 'P0' : lvl === 'mid' ? 'P1' : 'P2',
+        colorKey: colorKeyFor(worst)
+      };
+      var path = SK.modulePathFor(nid);
+      /* 簇 id 与 skill_graph 一致：用 parent 链上的簇打 P0 */
+      var node = SK.raw.nodes.find(function(n){ return n.id === nid; });
+      var cid = node && node.parent;
+      while (cid){
+        var c = SK.raw.clusters.find(function(x){ return x.id === cid; });
+        if (!c) break;
+        if (lvl === 'bad'){
+          clusterPriority[cid] = { reportPriority: 'P0', hot: true };
+        } else if (lvl === 'mid' && !(clusterPriority[cid] && clusterPriority[cid].reportPriority === 'P0')){
+          clusterPriority[cid] = { reportPriority: 'P1', hot: false };
+        }
+        cid = c.parent;
+      }
+    });
+    return SK.decorate({ metricsById: metricsById, clusterPriority: clusterPriority });
+  }
+  function updateGraphCrumb(s){
+    var el = document.getElementById('graph-crumb');
+    if (!el || !s) return;
+    el.textContent = s.path.join(' › ');
+  }
+  function renderOpGraph(){
+    var helper = window.PtoModelGraphvizPattern;
+    var stage = document.getElementById('graph-stage');
+    if (!helper || !stage || !SK) return;
+    var key = [metric, session, selSp, root.getAttribute('data-theme') || 'light'].join('|');
+    var onlySel = graphCtrl && graphPaintKey
+      && graphPaintKey.split('|')[0] === metric
+      && graphPaintKey.split('|')[1] === session
+      && graphPaintKey.split('|')[3] === (root.getAttribute('data-theme') || 'light');
+    updateGraphCrumb(SPS[selSp]);
+    if (onlySel){
+      graphCtrl.selectNode(graphNodeId(SPS[selSp]), { source: 'list' });
+      graphPaintKey = key;
+      return;
+    }
+    if (graphCtrl && graphCtrl.destroy) graphCtrl.destroy();
+    var focusId = graphNodeId(SPS[selSp]);
+    var focusNode = SK.raw.nodes.find(function(n){ return n.id === focusId; });
+    var stageRect = stage.getBoundingClientRect();
+    /* Apple Structure Viewer：可读缩放并锚到当前同步点，而不是整图缩成蚂蚁 */
+    var focusZoom = 0.78;
+    var initialTransform = focusNode ? {
+      zoom: focusZoom,
+      tx: stageRect.width / 2 - focusNode.x * focusZoom,
+      ty: Math.min(24, stageRect.height / 2 - focusNode.y * focusZoom)
+    } : null;
+    graphCtrl = helper.renderController(stage, buildOpGraph(), {
+      ariaLabel: 'OpenPangu-Flash 结构视图 · PyPTO skill_graph',
+      autoFit: !initialTransform,
+      minReadableZoom: 0.72,
+      initialTransform: initialTransform,
+      selectableClusters: true,
+      reportOverlays: true,
+      interaction: { wheelZoomWithoutModifier: true },
+      activeNodeId: focusId,
+      onSelect: function(info){
+        if (!info || !info.nodeId || info.source === 'list' || info.source === 'init') return;
+        /* 选中模板算子 → 落到该算子最差同步点 */
+        var cands = SPS.filter(function(s){ return s.nodeId === info.nodeId; });
+        if (!cands.length) return;
+        var next = cands.slice().sort(worseFirst)[0].i;
+        if (next === selSp) return;
+        selSp = next;
+        var list = document.getElementById('sp-list');
+        if (list){
+          list.querySelectorAll('[data-sp]').forEach(function(el){
+            el.toggleAttribute('aria-current', +el.getAttribute('data-sp') === selSp);
+          });
+        }
+        updateGraphCrumb(SPS[selSp]);
+        renderSrc();
+        renderInspector();
+        graphPaintKey = [metric, session, selSp, root.getAttribute('data-theme') || 'light'].join('|');
+      }
+    });
+    graphPaintKey = key;
   }
 
   var ETS = [
@@ -1152,7 +1282,7 @@ gate:  psnr_min=30dB  acc_drop_max=0.5%  device=Mate80Pro/npu</div>
     var s = SPS[selSp], crumb = document.getElementById('src-crumb'), code = document.getElementById('src-code');
     if (srcMode==='py'){
       var sn = SNIP[s.snip];
-      crumb.textContent = '… › ' + s.path.slice(-3).join(' › ') + ' · receipt_ocr.py:' + s.line;
+      crumb.textContent = '… › ' + s.path.slice(-3).join(' › ') + ' · openpangu_v2.py:' + s.line;
       code.innerHTML = sn.lines.map(function(r){
         var on = r[0]===s.line;
         var same = SPS.filter(function(x){ return x.line===r[0] && x.snip===s.snip && x.featured; });
@@ -1181,9 +1311,9 @@ gate:  psnr_min=30dB  acc_drop_max=0.5%  device=Mate80Pro/npu</div>
     var h = ''+
       '<div class="md-sec"><h4>'+esc(s.op)+'</h4><dl class="md-kv">'+
         '<dt>同步点</dt><dd class="md-mono">A '+esc(s.op)+' ↔ B '+esc(pairB)+'</dd>'+
-        '<dt>算子</dt><dd>'+esc(s.kind)+' · int8 · '+(s.kind==='Reshape'?'CPU 回落':'NPU')+'</dd>'+
+        '<dt>算子</dt><dd>'+esc(s.kind)+' · int8 · '+(/Embed|Reshape/i.test(s.kind)?'CPU 回落':'NPU')+'</dd>'+
         '<dt>模块</dt><dd class="md-mono">'+esc(s.path.join(' › '))+'</dd>'+
-        '<dt>源码</dt><dd class="md-mono">receipt_ocr.py:'+s.line+'</dd></dl></div>'+
+        '<dt>源码</dt><dd class="md-mono">openpangu_v2.py:'+s.line+'</dd></dl></div>'+
       '<div class="md-sec"><h4>五种指标</h4><div class="md-metric">'+
         ['psnr','mae','mse','maxabs','mrel'].map(function(k){
           var v=metricVal(s,k), lvl=METRIC[k].good(v);
@@ -1277,7 +1407,6 @@ gate:  psnr_min=30dB  acc_drop_max=0.5%  device=Mate80Pro/npu</div>
     if (ex){ showAllSp = !showAllSp; renderSp(); return; }
     var b=e.target.closest('[data-sp]'); if(!b) return; selSp=+b.getAttribute('data-sp'); renderSp();
   });
-  document.getElementById('graph').addEventListener('click', function(e){ var b=e.target.closest('[data-sp]'); if(!b) return; selSp=+b.getAttribute('data-sp'); renderSp(); });
   document.querySelectorAll('[data-sort]').forEach(function(b){ b.addEventListener('click', function(){ sortBy=b.getAttribute('data-sort'); document.querySelectorAll('[data-sort]').forEach(function(x){x.setAttribute('aria-pressed', x===b);}); renderSp(); }); });
   document.querySelectorAll('[data-session]').forEach(function(b){ b.addEventListener('click', function(){ session=b.getAttribute('data-session'); document.querySelectorAll('[data-session]').forEach(function(x){x.setAttribute('aria-pressed', x===b);}); renderSp(); }); });
   document.querySelectorAll('[data-code]').forEach(function(b){ b.addEventListener('click', function(){ srcMode=b.getAttribute('data-code'); document.querySelectorAll('[data-code]').forEach(function(x){x.setAttribute('aria-pressed', x===b);}); renderSrc(); }); });
@@ -1291,6 +1420,7 @@ gate:  psnr_min=30dB  acc_drop_max=0.5%  device=Mate80Pro/npu</div>
     themeLabel.textContent = t==='dark' ? '浅色' : '深色';
     themeBtn.querySelector('use').setAttribute('href', t==='dark' ? '#i-sun' : '#i-moon');
     drawShot(); renderInspector(); if (typeof renderLanes==='function') renderLanes();
+    if (typeof renderOpGraph==='function') renderOpGraph();
   }
   themeBtn.addEventListener('click', function(){ setTheme(root.getAttribute('data-theme')==='dark' ? 'light' : 'dark'); });
 
