@@ -690,17 +690,17 @@ window.DEVECO_CATALOG = {
       note: '所有 demo 背后的同一套 token 与组件，色值逐 key 取自 DevEco Studio 6.0.2 安装包的主题文件。',
       items: [
         {
-          title: 'DevEco 设计系统（Pixso）', subtitle: 'HarmonyOS NEXT HDesign 2.0 & PC/Mac NewUI · 21 Components & IDE Patterns',
-          desc: '直接从 7 份本地 Pixso 矢量源码（inner.pix 133,622 节点）提取的双系统设计体系：含完整 Light/Dark Gray 1–14、ohos_id_*、Elevation 55/70 与语法色 Token、双系统实时工作台、21 个核心组件文档（支持页内五主题实时切换）、6 组 Pixso 原稿帧 1:1 对照、HarmonyIdeWindow 与 StudioToolWindow。',
-          view: 'ready', date: '2026-11-18', href: 'design-system/preview/index.html',
+          title: 'DevEco 设计系统（Pixso）', subtitle: 'HarmonyOS NEXT HDesign 2.0 & PC/Mac NewUI · 21 Components · 48 AI Agent Units',
+          desc: '直接从本地 Pixso 矢量源码提取的双系统设计体系（已独立托管至 DevEco-Design-System）：含双端 Token、1007 矢量图标与 42 槽位速查、21 个核心组件文档、12 套页面脚手架、48 类 AI Agent 对话流与结构化输出规范、8 枚 3D Subagent 形象及 Pixso 原稿对照。',
+          view: 'ready', date: '2026-12-01', href: 'https://cinnnnnnndy.github.io/DevEco-Design-System/',
           links: [
-            { label: '双系统工作台', href: 'design-system/preview/index.html#specimens' },
-            { label: '组件文档 (21)', href: 'design-system/preview/index.html#components' },
-            { label: 'Pixso 对照', href: 'design-system/preview/index.html#compare' },
-            { label: '实战需求生成测试', href: 'design-system/examples/ai-diagnostic-workbench.html' },
-            { label: 'SKILL.md', href: 'design-system/SKILL.md' },
+            { label: 'AI Agent (48)', href: 'https://cinnnnnnndy.github.io/DevEco-Design-System/#agent-units' },
+            { label: 'AI 结构化输出', href: 'https://cinnnnnnndy.github.io/DevEco-Design-System/#agent-structure' },
+            { label: '图标槽位速查', href: 'https://cinnnnnnndy.github.io/DevEco-Design-System/#icons' },
+            { label: '组件文档 (21)', href: 'https://cinnnnnnndy.github.io/DevEco-Design-System/#components' },
+            { label: 'SKILL.md', href: 'https://cinnnnnnndy.github.io/DevEco-Design-System/design-system/SKILL.md' },
           ],
-          tags: ['Pixso', 'HDesign 2.0', 'NewUI', '21 组件', '对照'],
+          tags: ['Pixso', 'HDesign 2.0', 'NewUI', 'AI Agent', '42 图标槽位'],
           thumb: { type: 'image', src: 'site/thumbs/ds-pixso-preview.jpg?v=20261118' },
         },
         {

@@ -181,6 +181,11 @@ description: 使用 DevEco 双设计系统（鸿蒙原生端 HarmonyOS NEXT HDes
 - **图标颜色继承铁律**：`.de-svg-icon` 必须保持 `color: inherit`（禁止在图标类本身写死 `color: var(--icon)`），保证蓝色激活态、主按钮、深色顶栏内图标自动反白。
 - **AI Agent IDE 实战组件与工程细节（吸收自 `gitcode.com/openharmony-sig/deveco-code`）**：
   - 工具调用折叠卡用 `.de-tool-call`（`<details>` + `.de-tool-call__trigger`），工具报错重试用 `.de-tool-error`，Diff 增删统计用 `.de-diff-changes`（配 5 格红绿条），快捷键键帽统一用 `<kbd class="de-kbd">`，会话 Token 占用用 `.de-context-pill`，AI 思考流光用 `.de-shimmer`，轻提示用 `.de-toast-inline`。
+  - **Agent 四层 GUI 对话元件体系（共 38 类，参考 DevKit TUI 四层架构并针对 GUI IDE 深化）**：
+    - `01 对话流基元（16 类）`：`.de-unit-user`（不折）、`.de-chat-bubble`、`.de-unit-thinking`（默认单行）、`ContextToolGroup`、`.de-unit-action`（固定 24px 三段式）、`.de-unit-result`（封顶 200px 内滚）、行内 Diff 预览卡、`.de-unit-plan`、`.de-unit-approval`（永不折）、`.de-tool-error`（永不折）、`.de-ai-status`、`.de-progress`、`.de-compaction`、`.de-unit-footer`、GUI 多媒体/真机预览卡、门禁验证证据卡。
+    - `02 编排类元件（8 类）`：角色归属徽标、`.de-subagent` 子 Agent 任务卡、并行泳道摘要、后台任务胶囊、跨 Agent 交接分隔线、审批队列条、`.de-phase-bar` 阶段时间线、中断恢复锚点。
+    - `03 输入区单元（6 类）`：`.de-composer` 多行富输入栏、上下文引用芯片栏、Agent/Plan/Ask 模式与模型选择器、`.de-queued` 队列预备条、`.de-context-pill` 环形上下文占用、斜杠命令补全条。
+    - `04 页面级元件（8 类）`：会话头部状态栏、会话侧栏运行蓝点/待审琥珀点（`.de-dot-status`）、折叠时机偏好、权限策略开关、MCP/技能连接开关、变更文件审查头、快捷键速查条、底栏全局状态锚点。
   - 所有耗时、Token 计数、Diff 行数必须声明 `font-variant-numeric: tabular-nums` 防止数字跳动；动效必须提供 `@media (prefers-reduced-motion: reduce)` 降级。
 
 ---
@@ -211,3 +216,67 @@ node design-system/scripts/verify-fidelity.js <你的页面路径.html>
    - 顶栏、状态栏、页签栏、横幅均保持单行不折行（`white-space: nowrap`）；
    - 深色模式下弹窗标题（`.de-dialog__title`）、次级说明文字（`--text-secondary` >= 4.5:1）、菜单快捷键对比度清晰可读；
    - 工程树目录节点带有矢量文件夹图标，文件节点带有彩色扩展名徽标（`.de-tree__badge`）。
+
+
+---
+
+## 九、Agent 对话流与 AI 体验融合硬规范（源自 `Code&Studio体验融合.pix`）
+
+构建 DevEco Code / Studio AI 对话、Subagent 编排、组合输入区与 Session 管理时，必须严格遵守以下从 Pixso 官方稿件抽取的视觉与状态机铁律：
+
+1. **AI 正文回答严禁套卡片（`.de-unit-prose`）**：无底色、无边框、无圆角，直接裸排在对话流画布上；仅用户提问（`.de-unit-user`）使用 `r=8` 无描边浅底色块作为每轮起点锚点，且最后一条提问支持点击原地编辑（与底部输入框共存）。
+2. **Deep Thinking 严禁使用螺旋 Logo（`.de-unit-thinking`）**：仅保留 `16×16` 折叠箭头（`sprite.svg#hm-ic-ide-arrow`）+ `Deep Thinking` + 耗时 `(已思考 5分30秒)`；思考中内容区高度上限 **`160px`**，手动展开无上限，思考结束后自动收起。
+3. **工具调用无卡片化（`.de-unit-toolcall`）与代码块折叠规则**：工具调用/检索过程（如 `正在搜索... 代码库 已搜索 120 个文件`）**严禁套外框卡片与底色**，采用「`20px` 标题行 + 左侧 `1px` 竖线 + 最多 **5 行** `20px` 文件行（`max-height: 100px` 贴底滚动）」，调用结束自动折叠，多次调用统一收纳折叠；代码块（`r=8` 细边框卡）默认 **5 行**，展开上限 **10 行**；手动滚动离开底部时出现 `32×32` 圆形去底部按钮（`.de-scroll-bottom`）。
+4. **Task / Plan 待办与变更文件联动**：待办清单严格三态（规划态点击无效 / 执行态绿完成可定位、白黑进行可跟随、灰未执行无反应 / 完成态全绿）；出现修改文件列表（`680×28 r=4` + `全部拒绝/全部接纳`）后底部待办清单**自动折叠**；停止生成后保留进度并给「继续生成」入口。
+5. **互动式意图确认三类分级**：① **强交互**（阻塞、不可跳过，全步骤有效后 `Submit` 激活）；② **弱交互**（默认项 + 倒计时自动执行，可取消）；③ **通知类**（不阻塞）。
+6. **Subagent 并行协作卡片流**：顶部折叠条 `并行协作 · 当前对话 · N 运行中 · M 已完成 · K 失败`，**全部结束后自动折叠**；单卡含状态点 + 名称 + 模型标签 + **严格单行简介**；滚出视口时输入框上方提示，主结束子仍跑时提供「一键结束全部」。
+7. **输入区与 Token 三段阈值**：模式分段 `Goal / Plan / Build` + 模型下拉 + `默认审批` + 4 类附件芯片 + 底部 `10px` 免责行；Token 圆环 `1%~75%` 亮灰 → `≥75%` 告警色（70%~80% 静默压缩）→ `100%` 输入框置灰禁用（悬浮支持编辑上限，最小 `50K`）。
+8. **Session 侧栏（最小宽 `300px`）与 AI 设置**：会话 5 态（未开始 / 运行中 / 已暂停待确认 / 已结束 / 异常未读）+ 4 鼠标态（失焦 / 悬浮出停止或删除 / 聚焦 / 锁定失焦），收藏区按收藏瞬时时间排序，普通区按天切分且运行中置顶。
+9. **补齐的 10 类 `NEW` 基本单元（共 4 层 48 类）**：对话流基元补齐检查点回滚（Checkpoint）、引用来源证据链（Citations）、末条提问原地编辑态、结构化产物卡（Artifact Card）；编排类补齐上下文压缩/记忆写入撤销条、并发审批队列批量决策条；输入区补齐生成中排队消息条（`.de-queued`）、`/` 斜杠命令补全浮层；页面级补齐模型供应商校验行、规则/记忆/归档管理行（均在预览页标注 `.de-tag--new` `NEW` 徽标）。
+10. **AI 输出内容的结构性处理与渲染优化（`NEW`）**：
+    - **固定四段节奏**：`结论先行（1–2 句）→ 结构化依据（文件行号芯片 / 紧致清单 / 指标表 / 受限代码块）→ 风险提示（均匀圆角 + 1px 中性细边 + 语义图标，严禁左粗彩条拼接卡片）→ 1–3 枚可点击后续动作芯片（.de-next-actions）`。
+    - **禁止廉价装饰样式**：严禁使用「左 3px/4px 彩条 + 左直右圆」类 Notion/Bootstrap 拼接提示卡；辅助微标（如 `NEW`）统一采用无描边小圆角（`r=4px`）+ 低饱和半透底色，严禁高饱和粗彩框胶囊。
+    - **标题与排版克制**：AI 正文内标题封顶 `H3/H4`（`13.5px–14px` 粗体），禁止出现大号 `H1/H2` 抢占视觉层级。
+    - **实体自动链接化**：文件路径与行号（如 `EntryAbility.ets:13`）自动渲染为可点击 `.de-file-link` 芯片直跳编辑器，与普通行内 `<code>` 视觉分离。
+    - **代码块与表格治理**：代码块默认 **5 行**、展开上限 **10 行**，超长整文件输出自动转为 **Artifact 产物卡**；表格（`.de-prose-table`）支持横向滚动、数值列 `tabular-nums` 右对齐。
+    - **流式输出防抖**：未闭合代码块提前占位外壳、未闭合表格稳定行高；用户手动上滚时锁定视口不再抢焦点，底部浮现 `32×32` 去底部按钮。
+
+
+---
+
+## 十、Pixso 全 12 画布全量复查补漏规则（源自 `Code&Studio体验融合.pix`）
+
+针对 `视觉飞机稿`、`飞机稿`、`Chat对话`、`Session管理`、`AI设置`、`登录+安装&引流`、`930版本`、`典型页面` 全 12 个画布复查补齐的精确交互边界：
+
+1. **对话区宽度与工具输出上限**：对话内容区最大宽约 `600px`（约占 2/3）；工具运行中单行三段式为「加载态图标 + 固定工具名 + 单行动态步骤」；文件检索展开上限 **5 行**（超 5 项且悬停才出滚动条，新文件贴底），结果输出上限 **7 行**；无参工具仅留名称痕不展开，云端知识库可展开看引用链接。
+2. **Diff 确认权限边界**：仅**最新一轮**修改文件支持文件级「接纳/拒绝」（悬浮显单文件操作，异常文件常驻），历史轮次未确认文件仅可打开浏览；单个 Diff 块不允许单独拒绝，仅支持单独接纳或批量拒绝/接纳。
+3. **意图确认弹窗量化规范**：与输入框等宽且吸附其上方，弹出期间禁用输入框的添加文件/输入/切 Agent；单步选项 **1–9 个**（视口最多显 5 项，6–9 项滚动），总步骤 **≤5 步最佳（上限 9 步）**；按钮 **2–3 个**（确定居右、撤销居左；多步骤不提供跳过机制）。
+4. **排队、异常与通知中心**：排队数字动态递减，轮到或手动/异常停止即消失（不驻留对话流）；InlineChat 排队不显具体数字；网络/设备/权限等不可修复异常仅提示原因不给修复按钮；聚合任务进度用「通知与决策中心」（收起 `2 task` / 展开 `task + 2 todo`）。
+5. **Session 唯一性与筛选器**：全列表仅允许存在 **1 个**未开始的空对话且永远置顶；类型筛选器支持 `全部 / 待办 / 运行中 / 已完成`（筛选态隐藏按天时间印记）；卡片悬浮外露「停止生成」，`...` 菜单收「重命名 / 取消收藏 / 归档 / 停止并删除」。
+6. **模型下拉、提示词库、迁移与登录空态**：模型下拉分「搜索(吸顶) / 列表(最多 5 条滚动) / 添加(吸顶)」，收藏模型后收藏在上；提示词库最多收藏 **3 个**（满额置灰提示）；未登录时 AI 设置子项可点但仅显登录链接；首次登录需勾选隐私条款，930 集成版安装结果弹窗 **5s 自动消失**；AI 卡片响应式最小宽：单行 `1062px` / 双行 `564px` / 三行 `496px`。
+7. **Subagent 渐变形象规范（`方案一：渐变风格 1–8`）**：优先采用立体渐变几何形象（`.de-subagent-avatar` / `#sa-grad-1..8`，浅/深双底自适应），按角色固定映射：01 琥珀三瓣（协调）、02 粉红星芒（设计/视觉）、03 青绿三角（检索）、04 蓝紫倒三角（架构）、05 珊瑚 S 曲线（构建）、06 翠绿四叶环（测试）、07 天蓝四角星（审阅）、08 紫罗兰光束（调优），替代无辨识度的纯色圆点。
+
+
+---
+
+## 十一、图标槽位映射与防错红线（`icons/semantic-map.json` · MUST FOLLOW）
+
+还原 DevEco IDE 或 AI Agent 界面时，**严禁按英文词根在 1007 个 `manifest.json` 原始 ID 中盲猜**。必须优先查 [`design-system/icons/semantic-map.json`](icons/semantic-map.json) 或下表按 **UI 槽位** 精准取用：
+
+| 槽位分组 | UI 位置 / 语义 | 鸿蒙原生 (`harmony`) | PC / Mac (`pc-mac`) | 禁止误用提示 |
+| :--- | :--- | :--- | :--- | :--- |
+| 顶栏工具 | 运行 / 调试 / 停止 | `hm-工具栏-ic-ide-play` / `hm-工具栏-ic-ide-debug` / `hm-工具栏-stop` | `nu-general-actions-playback` / `nu-toolwindow-debug` / `nu-run-stop` | 勿用普通箭头替代 Run |
+| 顶栏工具 | 构建 / 搜索 / 设置 / 分支 | `hm-工具栏-ic-ide-build` / `hm-工具栏-ic-ide-search` / `hm-工具栏-ic-ide-set` / `hm-工具栏-ic-ide-git` | `nu-toolwindow-build` / `nu-general-search` / `nu-general-settings` / `nu-vcs-branch` | 设置必用齿轮 |
+| 左侧边栏 | AI 入口 / 文件树 / Git / 终端 | `hm-工具栏-ic-ide-chat` / `hm-工具栏-ic-ide-folder` / `hm-工具栏-ic-ide-git` / `hm-工具栏-ic-ide-terminal` | `nu-general-tool-windows-aiassistanttoolwindow` / `nu-toolwindow-project` / `nu-toolwindow-vcs` / `nu-toolwindow-terminal` | 保持单栏风格一致 |
+| 左侧边栏 | Models / MCP & Skills / 历史 | `hm-ic-ide-ai填充` / `hm-ic-ide-skill` / `hm-ic-ide-history` | `nu-toolwindow-spark` / `nu-nodes-plugin` / `nu-general-history` | **严禁用 `nu-nodes-homefolder`（房子）充当 MCP/Skills** |
+| 文件类型 | `.ets` / `.md` / `.ts` / `.json` | `hm-文件类型-树结构-arkts` / `nu-filetypes-markdown` / `nu-filetypes-javascript` / `hm-文件类型-树结构-json` | `hm-文件类型-树结构-arkts` / `nu-filetypes-markdown` / `nu-filetypes-javascript` / `nu-filetypes-json` | **同页同后缀必须唯一，严禁用 `sa-grad-*` 充当文件图标** |
+| 代码变更 | Diff / 生成补丁 | `hm-ic-ide-diff` | `nu-vcs-diff` / `nu-vcs-patch` | **补丁按钮严禁用房子图标** |
+| 对话操作 | 复制 / 重试 / 发送 / 语音 / 新建 | `hm-ic-ide-copy` / `hm-ic-ide-refresh` / `hm-ic-ide-send` / `hm-ic-ide-mic` / `hm-ic-ide-add` | `nu-general-copy` / `nu-general-refresh` / `hm-ic-ide-send` / `hm-ic-ide-mic` / `nu-general-add` | **复制必用双纸 Copy，严禁用 `add`/`plus`** |
+| 状态与时间 | 完成 / 警告 / 失败 / 耗时 | `hm-ic-ide-ok` / `hm-ic-ide-warning` / `hm-ic-ide-fail` / `hm-调优-ic-ide-time` | `nu-general-actions-checked` / `nu-nodes-warningintroduction` / `nu-nodes-errorintroduction` / `nu-general-tool-windows-toolwindowclock` | 耗时用时钟，勿混用 Token 进度环 |
+| 多智能体 | Subagent 角色与子任务 | `sa-grad-1` ~ `sa-grad-8` | `sa-grad-1` ~ `sa-grad-8` | **严禁外溢到普通文件芯片或非 Subagent 按钮** |
+
+**图标防错 4 条硬红线（已接入 `verify-fidelity.js` 自动拦截）**：
+1. `sa-grad-1..8` 仅允许用于 Subagent 角色菜单、子任务监控卡与编排条，禁止贴在 `.md`/`.ts`/`.json` 文件芯片旁；
+2. 同一页面内相同扩展名文件（如多个 `.md` 页签）必须使用同一个图标 ID，禁止同后缀混色；
+3. `nu-nodes-homefolder`（小房子）禁止出现在 `MCP`、`Skills`、`补丁`、`Patch`、`插件` 等非首页/非用户目录按钮中；
+4. 「复制」按钮禁止使用 `add`/`plus` 类图标，必须使用 `hm-ic-ide-copy` 或 `nu-general-copy`。
