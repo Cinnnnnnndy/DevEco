@@ -495,23 +495,23 @@ window.DEVECO_CATALOG = {
       note: '鸿蒙开发者是谁、要什么：用户研究、AI 开发准备、生态位与舆情、三端差异。',
       items: [
         {
-          title: '鸿蒙开发者用户旅程图（总）', subtitle: 'HarmonyOS Developer Journey Map · Two Batches · 18 Interviews',
-          desc: '合并两批访谈 18 位受访者（第一批 6 月 J01–J13，第二批 11 月起 I01–I05）的总用户旅程：8 大阶段、32 小阶段，按 6 类角色分泳道，544 条证据，标出批次和低价值样本；含角色画像、情绪曲线、鸿蒙差异与机会点、证据覆盖，可只看某一批。',
-          view: 'doc', date: '2026-11-30', href: 'analysis/user-research-2026/journey-map.html',
+          title: '鸿蒙开发者用户旅程图（总）', subtitle: 'HarmonyOS Developer Journey Map · Two Batches · 19 Interviews',
+          desc: '合并两批访谈 19 位受访者（第一批 6 月 J01–J13，第二批 11–12 月 I01–I06，含首位鸿蒙 PC 版与内置 DevEco Code 深度样本 I06 汪洋）的总用户旅程：8 大阶段、32 小阶段，按 6 类角色分泳道，544 条证据，标出批次和低价值样本；含角色画像、情绪曲线、鸿蒙差异与机会点、证据覆盖，可只看某一批。',
+          view: 'doc', date: '2026-12-03', href: 'analysis/user-research-2026/journey-map.html',
           links: [
             { label: '用户分析与原声汇总', href: 'analysis/user-research-2026/user-analysis.html' },
           ],
-          tags: ['用户旅程', '用户研究', '角色画像', '两批访谈', 'J01–J13', 'I01–I05', '机会点'],
+          tags: ['用户旅程', '用户研究', '角色画像', '两批访谈', 'J01–J13', 'I01–I06', '机会点'],
           thumb: { type: 'doc', kind: 'HTML' },
         },
         {
-          title: '鸿蒙开发者访谈：用户分析与原声汇总（两批 18 位）', subtitle: 'User Interview Analysis & Transcripts · Batch 1 (J01–J13) + Batch 2 (I01–I05)',
-          desc: '两批访谈的综合分析：跨两批的 7 个核心发现、8 阶段瓶颈、合并后的 P0–P2 产品机会；第一批 13 位按阶段整理做法、卡点和原话，第二批 5 位含单用户分析与完整原声。支持全文检索。',
-          view: 'doc', date: '2026-11-30', href: 'analysis/user-research-2026/user-analysis.html',
+          title: '鸿蒙开发者访谈：用户分析与原声汇总（两批 19 位）', subtitle: 'User Interview Analysis & Transcripts · Batch 1 (J01–J13) + Batch 2 (I01–I06)',
+          desc: '两批访谈的综合分析：跨两批核心发现（含首位鸿蒙 PC 版 + 内置 Code 深度样本 I06 汪洋）、8 阶段瓶颈、合并后的 P0–P2 产品机会与 30 项待办；第一批 13 位按阶段整理做法、卡点和原话，第二批 6 位含单用户分析与完整原声。支持全文检索。',
+          view: 'doc', date: '2026-12-03', href: 'analysis/user-research-2026/user-analysis.html',
           links: [
             { label: '总用户旅程图', href: 'analysis/user-research-2026/journey-map.html' },
           ],
-          tags: ['用户分析', '访谈纪要', '访谈原声', 'I01 施景翊', 'I05 王起旭', 'I02 鱼非', 'I04 桂党楼', 'I03 尧志波', '全文检索'],
+          tags: ['用户分析', '访谈纪要', '访谈原声', 'I01 施景翊', 'I05 王起旭', 'I02 鱼非', 'I06 汪洋', 'I04 桂党楼', 'I03 尧志波', '全文检索'],
           thumb: { type: 'doc', kind: 'HTML' },
         },
         {
