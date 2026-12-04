@@ -1,0 +1,86 @@
+name: Publish to Unified GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-site-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Publish DevEco to Cinnnnnnndy/cinnnnnnndy.github.io/DevEco
+        env:
+          SITE_DEPLOY_KEY: ${{ secrets.SITE_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SITE_DEPLOY_KEY:-}" ]; then
+            echo "::notice::SITE_DEPLOY_KEY secret is not configured; skipping unified Pages publish."
+            exit 0
+          fi
+
+          SLUG="DevEco"
+          STAGE_DIR=$(mktemp -d)
+          SSH_DIR=$(mktemp -d)
+          SITE_DIR=$(mktemp -d)
+          trap 'rm -rf "$STAGE_DIR" "$SSH_DIR" "$SITE_DIR"' EXIT
+
+          rsync -a --exclude='.git' --exclude='.github' --exclude='.claude' --exclude='.cursor' --exclude='.DS_Store' --exclude='CLAUDE.md' --exclude='*.js.map' ./ "$STAGE_DIR/"
+          touch "$STAGE_DIR/.nojekyll"
+
+          python3 - "$STAGE_DIR" <<'PY'
+          import pathlib, sys
+          pub = pathlib.Path(sys.argv[1])
+          req_files = ['index.html', 'site/catalog.js', '.nojekyll']
+          req_dirs = ['demos']
+          forbidden = ['.claude', '.cursor', '.github', 'CLAUDE.md']
+          missing = [r for r in req_files if not (pub / r).is_file() or (r != '.nojekyll' and (pub / r).stat().st_size == 0)]
+          missing += [d for d in req_dirs if not (pub / d).is_dir()]
+          leaked = [r for r in forbidden if (pub / r).exists()]
+          if missing or leaked:
+              print('Missing:', missing, 'Leaked:', leaked, file=sys.stderr)
+              sys.exit(1)
+          print('DevEco sanity check passed.')
+          PY
+
+          chmod 700 "$SSH_DIR"
+          printf '%s\n' "$SITE_DEPLOY_KEY" > "$SSH_DIR/id_ed25519"
+          chmod 600 "$SSH_DIR/id_ed25519"
+          ssh-keyscan -t ed25519 github.com > "$SSH_DIR/known_hosts" 2>/dev/null
+          GIT_SSH="ssh -i $SSH_DIR/id_ed25519 -o UserKnownHostsFile=$SSH_DIR/known_hosts -o IdentitiesOnly=yes"
+
+          for attempt in 1 2 3 4 5 6 7 8; do
+            rm -rf "$SITE_DIR"
+            GIT_SSH_COMMAND="$GIT_SSH" git clone --depth 1 --branch main git@github.com:Cinnnnnnndy/cinnnnnnndy.github.io.git "$SITE_DIR"
+            rm -rf "$SITE_DIR/$SLUG"
+            mkdir -p "$SITE_DIR/$SLUG"
+            cp -a "$STAGE_DIR/." "$SITE_DIR/$SLUG/"
+            touch "$SITE_DIR/.nojekyll"
+            git -C "$SITE_DIR" config user.name "Cindy_wxd"
+            git -C "$SITE_DIR" config user.email "wangxindi0126@outlook.com"
+            git -C "$SITE_DIR" add -A -- "$SLUG" .nojekyll
+            if git -C "$SITE_DIR" diff --cached --quiet; then
+              echo "No changes for $SLUG"
+              break
+            fi
+            git -C "$SITE_DIR" commit -q -m "Publish $SLUG (${GITHUB_SHA::7})"
+            if GIT_SSH_COMMAND="$GIT_SSH" git -C "$SITE_DIR" push origin main; then
+              echo "Published $SLUG (${GITHUB_SHA::7}) to Cinnnnnnndy/cinnnnnnndy.github.io"
+              break
+            fi
+            if [ "$attempt" -eq 8 ]; then
+              echo "::error::Failed to push $SLUG after 8 attempts."
+              exit 1
+            fi
+            sleep $(( (RANDOM % 7) + 3 ))
+          done
